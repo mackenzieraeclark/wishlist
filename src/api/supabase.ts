@@ -8,7 +8,7 @@ const key = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
 /** null when env vars are missing: the app then runs local-only, exactly as before. */
 export const supabase: SupabaseClient | null =
   url && key
-    ? createClient(url, key, { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false } })
+    ? createClient(url, key, { auth: { storage: AsyncStorage, autoRefreshToken: true, persistSession: true, detectSessionInUrl: false, flowType: 'pkce' } })
     : null;
 
 export const cloudEnabled = supabase !== null;

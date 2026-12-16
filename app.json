@@ -7,9 +7,9 @@
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
-    "plugins": ["expo-router"],
+    "plugins": ["expo-router", "expo-apple-authentication"],
     "experiments": { "typedRoutes": true },
-    "ios": { "bundleIdentifier": "com.wishlist.app", "supportsTablet": false },
+    "ios": { "bundleIdentifier": "com.wishlist.app", "supportsTablet": false, "usesAppleSignIn": true },
     "android": { "package": "com.wishlist.app" }
   }
 }

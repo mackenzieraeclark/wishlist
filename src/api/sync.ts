@@ -27,6 +27,10 @@ function current(): Snap {
   };
 }
 
+// Apple shares the user's name once, at first sign-in; applied after the first pull so it syncs up.
+let pendingName = '';
+export const setPendingName = (n: string) => { pendingName = n; };
+
 export type SyncError = { where: string; message: string };
 let onError: (e: SyncError) => void = () => {};
 export const setSyncErrorHandler = (f: (e: SyncError) => void) => (onError = f);
@@ -136,6 +140,8 @@ export async function pull() {
     profile: { name: p.data?.name ?? '', handle: p.data?.handle ?? '', isPremium: !!p.data?.is_plus, address: a.data ? rowToAddress(a.data) : s.profile.address },
   }));
   snap = current();
+  if (pendingName && !useStore.getState().profile.name) useStore.getState().updateProfile({ name: pendingName });
+  pendingName = '';
 }
 
 export async function startSync(uid: string) {

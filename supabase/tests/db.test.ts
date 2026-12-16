@@ -7,6 +7,7 @@ import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
 const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec(readFileSync(new URL('./prelude.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0002_social_profile.sql', import.meta.url), 'utf8'));
 
 const U = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -123,4 +124,12 @@ test('delete_account removes everything', async () => {
   await as('mom', 'select delete_account()');
   assert.equal((await db.query('select 1 from profiles where id = $1', [U.mom])).rows.length, 0);
   assert.equal((await db.query('select 1 from lists')).rows.length, 0);
+});
+
+test('social sign-up seeds profile name from provider metadata', async () => {
+  const g = '33333333-3333-3333-3333-333333333333', e = '44444444-4444-4444-4444-444444444444';
+  await db.query(`insert into auth.users(id, raw_user_meta_data) values ($1, '{"full_name":"Nick Clark","avatar_url":"x"}'), ($2, null)`, [g, e]);
+  assert.equal((await db.query<any>('select name from profiles where id = $1', [g])).rows[0].name, 'Nick Clark');
+  assert.equal((await db.query<any>('select name from profiles where id = $1', [e])).rows[0].name, '');
+  assert.equal((await db.query('select 1 from addresses where owner_id = $1', [g])).rows.length, 1);
 });

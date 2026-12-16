@@ -26,8 +26,11 @@ You still need: app icon + splash (`assets/`, referenced in `app.json`), Apple/G
 - Results: purchased shown above, "Not purchased" below with Relist / Archive.
 - Private lists with access code (Plus).
 
+## Backend
+Supabase schema, RLS and share/fulfil functions are in `supabase/` (setup: `supabase/README.md`, design: `docs/backend.md`). Set `.env` to turn on sign-in, backup and real sharing; without it the app is local-only.
+
 ## Not built yet (needs decisions / services)
-1. **Backend.** Today a shared list travels inside the link and results only flow back on the same device. Needs accounts + `POST /lists/:id/share`, `GET /s/:code`, and a fulfilment callback. `src/lib/share.ts` and `resolveInbox` in `src/store.ts` are the seams. Private-list codes can only be enforced server-side.
+1. **Remaining backend work.** (Core is built.) Today a shared list travels inside the link and results only flow back on the same device. Needs accounts + `POST /lists/:id/share`, `GET /s/:code`, and a fulfilment callback. `src/lib/share.ts` and `resolveInbox` in `src/store.ts` are the seams. Private-list codes can only be enforced server-side.
 2. **True one-link checkout.** Retailers have no open API to place an order on a buyer's behalf. Today each brand opens in an in-app browser with the address one tap away. A real unified cart needs a commerce partner (e.g. Shopify checkout APIs, Rye, affiliate networks) and per-brand coverage.
 3. **Live product feeds.** Feed/brand products are placeholder samples in `src/lib/catalog.ts`.
 4. **Payments for Plus.** `paywall.tsx` is a dev toggle; wire StoreKit / Play Billing (RevenueCat).

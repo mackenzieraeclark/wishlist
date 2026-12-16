@@ -5,20 +5,50 @@ import * as Clipboard from 'expo-clipboard';
 import * as WebBrowser from 'expo-web-browser';
 import { Button, Empty, ItemRow, Label, Screen, Small } from '../src/components/ui';
 import { decodeShare } from '../src/lib/share';
+import { fetchShared, fulfil } from '../src/api/shares';
+import { uuid } from '../src/api/mappers';
+import { Field } from '../src/components/ui';
+import type { SharedList } from '../src/types';
 import { money, useStore } from '../src/store';
 import { c, space, type } from '../src/theme';
 
 // What the person buying sees: one list, one place, no account needed.
-export default function SharedList() {
-  const { d } = useLocalSearchParams<{ d?: string }>();
-  const shared = useMemo(() => decodeShare(d), [d]);
+export default function SharedListScreen() {
+  const { d, t } = useLocalSearchParams<{ d?: string; t?: string }>();
+  const legacy = useMemo(() => decodeShare(d), [d]);
   const receive = useStore((s) => s.receive);
   const resolve = useStore((s) => s.resolveInbox);
+  const [shared, setShared] = useState<SharedList | null>(legacy);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'code' | 'error'>(t ? 'loading' : 'ready');
+  const [problem, setProblem] = useState<string | null>(null);
+  const [code, setCode] = useState('');
   const [removed, setRemoved] = useState<string[]>([]);
   const [bought, setBought] = useState<string[]>([]);
+  const [busy, setBusy] = useState(false);
+  const key = useMemo(() => uuid(), []); // one key per visit, so a retried submit cannot double-apply
 
-  useEffect(() => { if (shared) receive(shared); }, [shared, receive]);
-  if (!shared) return <Screen><Empty title="This link isn't valid" body="Ask the sender to share their list again." /></Screen>;
+  const load = async (c?: string) => {
+    if (!t) return;
+    setStatus('loading');
+    const r = await fetchShared(t, c);
+    if (r.ok) { setShared(r.list); setStatus('ready'); receive(r.list); return; }
+    if (r.error === 'code_required' || r.error === 'bad_code') { setProblem(r.error === 'bad_code' ? 'That code is not right.' : null); setStatus('code'); return; }
+    setProblem(r.error === 'locked' ? 'Too many tries. Wait 15 minutes and try again.' : r.error === 'offline' ? 'Could not reach the server. Check your connection.' : 'This link is no longer active.');
+    setStatus('error');
+  };
+  useEffect(() => { if (t) load(); else if (legacy) receive(legacy); }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (status === 'loading') return <Screen><Small>Loading…</Small></Screen>;
+  if (status === 'code') return (
+    <Screen>
+      <Text style={[type.title, { marginBottom: 8 }]}>Private list</Text>
+      <Small style={{ marginBottom: 16 }}>Enter the access code you were sent.</Small>
+      <Field label="Access code" value={code} onChangeText={(v) => setCode(v.toUpperCase())} autoCapitalize="characters" autoCorrect={false} autoFocus />
+      {problem ? <Small style={{ marginBottom: 12 }}>{problem}</Small> : null}
+      <Button label="Open list" disabled={code.trim().length < 6} onPress={() => load(code)} />
+    </Screen>
+  );
+  if (status === 'error' || !shared) return <Screen><Empty title={problem ?? "This link isn't valid"} body="Ask the sender to share their list again." /></Screen>;
 
   const keep = shared.items.filter((i) => !removed.includes(i.id));
   const total = keep.reduce((n, i) => n + (i.price ?? 0), 0);
@@ -32,7 +62,20 @@ export default function SharedList() {
     const ids = keep.map((i) => i.id);
     Alert.alert('Finish?', `${ids.length} ordered, ${removed.length} left off. ${shared.ownerName} will see which is which.`, [
       { text: 'Back' },
-      { text: 'Finish', onPress: () => { resolve(shared.code, ids, removed); router.back(); } },
+      {
+        text: 'Finish',
+        onPress: async () => {
+          if (!t) { resolve(shared.code, ids, removed); router.back(); return; }
+          setBusy(true);
+          try {
+            const r = await fulfil(t, code || undefined, ids, removed, key);
+            if (r.alreadyTaken.length) Alert.alert('Already bought', `${r.alreadyTaken.length} item(s) were just bought by someone else. Cancel those orders if you placed them.`, [{ text: 'OK', onPress: () => router.back() }]);
+            else router.back();
+          } catch {
+            Alert.alert('Could not save', 'Check your connection and tap Finish again. Nothing will be counted twice.');
+          } finally { setBusy(false); }
+        },
+      },
     ]);
   };
 
@@ -79,7 +122,7 @@ export default function SharedList() {
         );
       })}
       <View style={{ height: space.md }} />
-      <Button label="I'm done" onPress={finish} disabled={keep.length === 0 && removed.length === 0} />
+      <Button label="I'm done" onPress={finish} loading={busy} disabled={keep.length === 0 && removed.length === 0} />
     </Screen>
   );
 }

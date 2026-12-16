@@ -3,3 +3,5 @@ node_modules/
 dist/
 expo-env.d.ts
 *.log
+.env
+.env.local

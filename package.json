@@ -8,7 +8,7 @@
     "ios": "expo start --ios",
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts supabase/tests/*.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts src/api/*.test.ts supabase/tests/*.test.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",

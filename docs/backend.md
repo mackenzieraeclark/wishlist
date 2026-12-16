@@ -80,3 +80,11 @@ RevenueCat (StoreKit + Play Billing) -> webhook to an edge function -> sets `pro
 - Lapsed Plus: private lists become public or hidden?
 - Which commerce partner/brands first for real checkout, or ship hand-off only at launch?
 - Public profiles: discoverable by handle, or only via direct link?
+
+## Status (built)
+- `supabase/migrations/0001_init.sql`: schema, RLS, limits, share/fulfil RPCs, account deletion. Tested in `supabase/tests`.
+- Buyers are served items with status `wanted` only. A declined item reappears for buyers when the owner relists it.
+- Implemented as Postgres functions rather than edge functions (`create_share`, `get_shared`, `fulfil_share`): same behavior, testable, fewer moving parts. The link-preview edge function is still to do.
+- Client: `src/api/` (email-code sign-in, sync engine, share calls). Local-only mode remains when no `.env` is set.
+- Not built: Sign in with Apple/Google, push notifications, web page for buyers without the app, universal links, payments, partner checkout, product feed import.
+- Sync is last-writer-wins per row, with the server authoritative on pull. A device that signs in to an account that already has data adopts the server's data. A new account uploads what is on the device.

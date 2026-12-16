@@ -44,7 +44,7 @@ export default function Lists() {
         <>
           <Label>Lists sent to you</Label>
           {inbox.map((s) => (
-            <Pressable key={s.code} onPress={() => router.push({ pathname: '/s', params: { d: encodeURIComponent(JSON.stringify(s)) } })} style={{ paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: c.line }}>
+            <Pressable key={s.code} onPress={() => router.push(s.code.length > 12 ? { pathname: '/s', params: { t: s.code } } : { pathname: '/s', params: { d: encodeURIComponent(JSON.stringify(s)) } })} style={{ paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: c.line }}>
               <Text style={type.body}>{s.listName}</Text>
               <Small>from {s.ownerName}</Small>
             </Pressable>

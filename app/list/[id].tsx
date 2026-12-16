@@ -6,11 +6,16 @@ import { Button, Empty, ItemRow, Label, Screen, Small } from '../../src/componen
 import { useStore } from '../../src/store';
 import { buildShared, encodeShare, shareUrl } from '../../src/lib/share';
 import { c, type } from '../../src/theme';
+import { cloudEnabled } from '../../src/api/supabase';
+import { useSession } from '../../src/api/session';
+import { pullLists, syncNow } from '../../src/api/sync';
+import { createShare, shareLink } from '../../src/api/shares';
 import type { Item } from '../../src/types';
 
 export default function ListScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const st = useStore();
+  const signedIn = !!useSession((x) => x.session);
   const list = st.lists.find((l) => l.id === id);
   if (!list) return <Screen><Empty title="List not found" /></Screen>;
 
@@ -26,9 +31,22 @@ export default function ListScreen() {
       return;
     }
     if (wanted.length + declined.length === 0) return Alert.alert('Nothing to send', 'Add some items first.');
-    const snap = buildShared(list, st.items, p);
+    const tail = list.visibility === 'private' ? `\n\nAccess code: ${list.code}` : '';
+    const head = `${p.name || 'Someone'} shared a wish list with you: ${list.name}\n\n`;
+    if (cloudEnabled) {
+      if (!signedIn) return Alert.alert('Sign in to send lists', 'Sending needs an account so purchases come back to you.', [{ text: 'Not now' }, { text: 'Sign in', onPress: () => router.push('/sign-in') }]);
+      try {
+        await syncNow(); // make sure the server has the latest items and address
+        const token = await createShare(list.id);
+        await pullLists();
+        await Share.share({ message: head + shareLink(token) + tail });
+      } catch (e: any) {
+        Alert.alert('Could not send', e?.message ?? 'Try again.');
+      }
+      return;
+    }
     st.markSent(list.id);
-    await Share.share({ message: `${p.name || 'Someone'} shared a wish list with you: ${list.name}\n\n${shareUrl(snap)}${list.visibility === 'private' ? `\n\nAccess code: ${list.code}` : ''}` });
+    await Share.share({ message: head + shareUrl(buildShared(list, st.items, p)) + tail });
   };
 
   const togglePrivacy = () => {

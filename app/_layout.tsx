@@ -4,11 +4,13 @@ import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { c } from '../src/theme';
+import { initSession } from '../src/api/session';
 
 export default function RootLayout() {
   // Deep links (wishlist://s?d=...) are handled by expo-router; this just covers a cold start edge.
   useEffect(() => {
     Linking.getInitialURL().catch(() => null);
+    initSession().catch(() => null);
   }, []);
   return (
     <SafeAreaProvider>
@@ -21,6 +23,7 @@ export default function RootLayout() {
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />
         <Stack.Screen name="new-list" options={{ title: 'New list', presentation: 'modal' }} />
         <Stack.Screen name="add-item" options={{ title: 'Add item', presentation: 'modal' }} />
+        <Stack.Screen name="sign-in" options={{ title: 'Sign in', presentation: 'modal' }} />
         <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
       </Stack>
     </SafeAreaProvider>

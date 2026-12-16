@@ -3,10 +3,11 @@ import { persist, createJSONStorage } from 'zustand/middleware';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { Item, ListKind, Profile, SharedList, WishList } from './types';
 import { makeCode } from './lib/share';
+import { uuid } from './api/mappers';
 
 export const FREE_LIST_LIMIT = 3;
 
-const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const uid = uuid; // UUIDs so rows can sync to Postgres unchanged
 
 export type ItemDraft = Pick<Item, 'title' | 'brand' | 'url' | 'imageUrl' | 'price' | 'currency' | 'note'>;
 type Result = { ok: true; id?: string } | { ok: false; reason: 'limit' | 'premium' | 'invalid' };
@@ -18,6 +19,7 @@ interface State {
   brands: string[]; // connected brand ids
   inbox: SharedList[]; // lists other people sent to me to buy
 
+  reset: () => void;
   updateProfile: (p: Partial<Profile>) => void;
   setPremium: (v: boolean) => void;
 
@@ -43,20 +45,25 @@ interface State {
   removeInbox: (code: string) => void;
 }
 
+const initial = () => ({
+  profile: {
+    name: '',
+    handle: '',
+    isPremium: false,
+    address: { name: '', line1: '', line2: '', city: '', region: '', postal: '', country: 'US', phone: '' },
+  } as Profile,
+  lists: [] as WishList[],
+  items: [] as Item[],
+  brands: [] as string[],
+  inbox: [] as SharedList[],
+});
+
 export const useStore = create<State>()(
   persist(
     (set, get) => ({
-      profile: {
-        name: '',
-        handle: '',
-        isPremium: false,
-        address: { name: '', line1: '', line2: '', city: '', region: '', postal: '', country: 'US', phone: '' },
-      },
-      lists: [],
-      items: [],
-      brands: [],
-      inbox: [],
+      ...initial(),
 
+      reset: () => set({ ...initial() }),
       updateProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
       setPremium: (v) =>
         set((s) => ({
@@ -124,7 +131,7 @@ export const useStore = create<State>()(
         }),
       removeInbox: (code) => set((s) => ({ inbox: s.inbox.filter((x) => x.code !== code) })),
     }),
-    { name: 'wishlist-v1', storage: createJSONStorage(() => AsyncStorage) },
+    { name: 'wishlist-v2', storage: createJSONStorage(() => AsyncStorage) },
   ),
 );
 

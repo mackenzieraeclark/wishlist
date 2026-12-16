@@ -1,13 +1,17 @@
 import React from 'react';
-import { Text, View, Pressable } from 'react-native';
+import { Alert, Text, View, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Chip, Field, Label, Screen, Small, Title } from '../../src/components/ui';
 import { brandById } from '../../src/lib/catalog';
 import { useStore } from '../../src/store';
+import { cloudEnabled } from '../../src/api/supabase';
+import { deleteAccount, signOut, useSession } from '../../src/api/session';
 import { space, type } from '../../src/theme';
 
 export default function Profile() {
   const { profile, updateProfile, brands, lists } = useStore();
+  const session = useSession((x) => x.session);
+  const syncError = useSession((x) => x.syncError);
   const a = profile.address;
   const setA = (k: keyof typeof a) => (v: string) => updateProfile({ address: { ...a, [k]: v } });
   const publicLists = lists.filter((l) => !l.archived && l.visibility === 'public');
@@ -15,6 +19,18 @@ export default function Profile() {
   return (
     <Screen>
       <Title>Profile</Title>
+      {cloudEnabled && (
+        <View style={{ marginBottom: space.md }}>
+          {session ? (
+            <>
+              <Small>Signed in as {session.user.email}. Your lists are backed up.</Small>
+              {syncError ? <Small style={{ marginTop: 4 }}>Sync problem: {syncError}</Small> : null}
+            </>
+          ) : (
+            <Button variant="outline" label="Sign in to back up and send lists" onPress={() => router.push('/sign-in')} />
+          )}
+        </View>
+      )}
       <Field label="Name" value={profile.name} onChangeText={(name) => updateProfile({ name })} />
       <Field label="Handle" value={profile.handle} onChangeText={(handle) => updateProfile({ handle: handle.replace(/[^a-z0-9_.]/gi, '').toLowerCase() })} autoCapitalize="none" />
 
@@ -41,6 +57,13 @@ export default function Profile() {
 
       <Label>Plan</Label>
       <Button variant="outline" label={profile.isPremium ? 'Plus active' : 'Upgrade to Plus'} onPress={() => router.push('/paywall')} />
+      {session && (
+        <>
+          <Label>Account</Label>
+          <Button variant="ghost" label="Sign out" onPress={() => signOut()} />
+          <Button variant="ghost" label="Delete account" onPress={() => Alert.alert('Delete your account?', 'Your lists, items and shipping info are permanently deleted.', [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteAccount().catch((e) => Alert.alert('Could not delete', e.message)) }])} />
+        </>
+      )}
     </Screen>
   );
 }

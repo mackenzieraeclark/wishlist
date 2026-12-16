@@ -1,0 +1,28 @@
+import React, { useEffect } from 'react';
+import { Stack, router } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import * as Linking from 'expo-linking';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { c } from '../src/theme';
+
+export default function RootLayout() {
+  // Deep links (wishlist://s?d=...) are handled by expo-router; this just covers a cold start edge.
+  useEffect(() => {
+    Linking.getInitialURL().catch(() => null);
+  }, []);
+  return (
+    <SafeAreaProvider>
+      <StatusBar style="dark" />
+      <Stack screenOptions={{ headerShadowVisible: false, headerTintColor: c.text, headerStyle: { backgroundColor: c.bg }, headerTitleStyle: { fontWeight: '600' }, contentStyle: { backgroundColor: c.bg }, headerBackButtonDisplayMode: 'minimal' }}>
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="list/[id]" options={{ title: '' }} />
+        <Stack.Screen name="brand/[id]" options={{ title: '' }} />
+        <Stack.Screen name="s" options={{ title: 'Shared list' }} />
+        <Stack.Screen name="archive" options={{ title: 'Archive' }} />
+        <Stack.Screen name="new-list" options={{ title: 'New list', presentation: 'modal' }} />
+        <Stack.Screen name="add-item" options={{ title: 'Add item', presentation: 'modal' }} />
+        <Stack.Screen name="paywall" options={{ title: '', presentation: 'modal' }} />
+      </Stack>
+    </SafeAreaProvider>
+  );
+}

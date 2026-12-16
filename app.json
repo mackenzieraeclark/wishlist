@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "WishList",
+    "slug": "wishlist",
+    "scheme": "wishlist",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "plugins": ["expo-router"],
+    "experiments": { "typedRoutes": true },
+    "ios": { "bundleIdentifier": "com.wishlist.app", "supportsTablet": false },
+    "android": { "package": "com.wishlist.app" }
+  }
+}

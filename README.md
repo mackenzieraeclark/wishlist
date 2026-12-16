@@ -1,0 +1,34 @@
+# WishList
+
+Expo / React Native (TypeScript) app for iOS and Android. Save products from any brand to wishlists, send a list to someone, and they buy everything from one screen.
+
+## Run
+```bash
+npm install
+npx expo start      # scan with Expo Go, or press i / a for a simulator
+npm test            # link-preview parser tests
+npm run typecheck
+```
+
+## Ship
+```bash
+npm i -g eas-cli && eas login
+eas build --platform all --profile production
+eas submit --platform all
+```
+You still need: app icon + splash (`assets/`, referenced in `app.json`), Apple/Google developer accounts, privacy policy URL, and store listings.
+
+## What works today (all on-device, no backend)
+- Lists: 3 active on Free, unlimited on Plus. Archive lists and items (unlimited). Restore to any list.
+- Brands: search, connect, feed built from connected brands, brand pages, "Brands I like" on profile.
+- Add by link: paste a URL, the app fetches the page and reads photo, title and price (JSON-LD, Open Graph, product meta). Falls back to manual entry.
+- Send a list: shipping info entered once; purchaser view shows ship-to, remove items, total, per-brand checkout, copy address.
+- Results: purchased shown above, "Not purchased" below with Relist / Archive.
+- Private lists with access code (Plus).
+
+## Not built yet (needs decisions / services)
+1. **Backend.** Today a shared list travels inside the link and results only flow back on the same device. Needs accounts + `POST /lists/:id/share`, `GET /s/:code`, and a fulfilment callback. `src/lib/share.ts` and `resolveInbox` in `src/store.ts` are the seams. Private-list codes can only be enforced server-side.
+2. **True one-link checkout.** Retailers have no open API to place an order on a buyer's behalf. Today each brand opens in an in-app browser with the address one tap away. A real unified cart needs a commerce partner (e.g. Shopify checkout APIs, Rye, affiliate networks) and per-brand coverage.
+3. **Live product feeds.** Feed/brand products are placeholder samples in `src/lib/catalog.ts`.
+4. **Payments for Plus.** `paywall.tsx` is a dev toggle; wire StoreKit / Play Billing (RevenueCat).
+5. **Public profiles for other users** (needs backend), universal links (needs a domain), push notifications when someone buys.

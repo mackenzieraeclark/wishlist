@@ -1,0 +1,126 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { PGlite } from '@electric-sql/pglite';
+import { pgcrypto } from '@electric-sql/pglite/contrib/pgcrypto';
+
+const db = new PGlite({ extensions: { pgcrypto } });
+await db.exec(readFileSync(new URL('./prelude.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
+
+const U = {
+  nicole: '11111111-1111-1111-1111-111111111111',
+  mom: '22222222-2222-2222-2222-222222222222',
+};
+for (const id of Object.values(U)) await db.query('insert into auth.users(id) values ($1)', [id]);
+
+type Who = keyof typeof U | 'anon';
+// Run as a Supabase role with RLS on. Each call is its own transaction.
+async function as<T = any>(who: Who, sql: string, params: any[] = []): Promise<T[]> {
+  return db.transaction(async (tx) => {
+    await tx.exec(`set local role ${who === 'anon' ? 'anon' : 'authenticated'}`);
+    await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [who === 'anon' ? '' : U[who]]);
+    return (await tx.query<T>(sql, params)).rows;
+  });
+}
+const fails = async (p: Promise<unknown>, re: RegExp) => assert.rejects(p, (e: any) => re.test(String(e?.message)));
+const mkList = (who: Who, name: string) => as(who, 'insert into lists(name) values ($1) returning id', [name]).then((r) => r[0].id as string);
+const mkItem = (who: Who, list: string, title: string) => as(who, 'insert into items(list_id,title,brand,price) values ($1,$2,$3,10) returning id', [list, title, 'Nike']).then((r) => r[0].id as string);
+
+test('signup creates profile + address', async () => {
+  assert.equal((await as('nicole', 'select * from profiles where id = auth.uid()')).length, 1);
+  assert.equal((await as('nicole', 'select * from addresses')).length, 1);
+});
+
+test('free plan: 3 active lists, archive frees a slot, archived items are unlimited', async () => {
+  const [a, b, c] = [await mkList('nicole', 'A'), await mkList('nicole', 'B'), await mkList('nicole', 'C')];
+  await fails(mkList('nicole', 'D'), /3 active lists/);
+  await as('nicole', 'update lists set archived = true where id = $1', [a]);
+  const d = await mkList('nicole', 'D');
+  await fails(as('nicole', 'update lists set archived = false where id = $1', [a]), /3 active lists/);
+  for (let i = 0; i < 30; i++) await as('nicole', 'insert into items(list_id,title,archived) values ($1,$2,true)', [b, `x${i}`]);
+  assert.equal((await as('nicole', 'select count(*)::int n from items where archived')).at(0)!.n, 30);
+  for (const id of [b, c, d, a]) await as('nicole', 'delete from lists where id = $1', [id]);
+});
+
+test('client cannot grant itself plus, or make private lists', async () => {
+  await fails(as('nicole', 'update profiles set is_plus = true where id = auth.uid()'), /permission denied/);
+  await fails(as('nicole', `insert into lists(name, visibility) values ('S','private')`), /plus/);
+});
+
+test('users cannot read or write each other\'s data; addresses are never public', async () => {
+  const l = await mkList('nicole', 'Birthday');
+  await mkItem('nicole', l, 'Sneakers');
+  assert.equal((await as('mom', 'select * from items')).length, 1);          // public list items are readable
+  assert.equal((await as('mom', 'select * from addresses where owner_id = $1', [U.nicole])).length, 0);
+  await fails(as('mom', 'insert into items(list_id,title) values ($1,$2)', [l, 'hijack']), /does not belong/);
+  assert.equal((await as('mom', 'update lists set name = $1 where id = $2 returning id', ['x', l])).length, 0);
+  await fails(as('anon', 'select access_code from lists'), /permission denied/);
+  assert.equal((await as('anon', 'select id from lists')).length, 1);         // public list visible without account
+  await db.query('delete from lists');
+});
+
+test('share -> buyer without account -> fulfil, first writer wins, idempotent', async () => {
+  const l = await mkList('nicole', 'Birthday');
+  const [i1, i2, i3] = [await mkItem('nicole', l, 'Shoes'), await mkItem('nicole', l, 'Hoodie'), await mkItem('nicole', l, 'Mug')];
+  await fails(as('nicole', 'select create_share($1)', [l]), /address required/);
+  await as('nicole', `update addresses set name='Nicole', line1='1 Main St', city='Austin', region='TX', postal='78701' where owner_id = auth.uid()`);
+  const tok = (await as('nicole', 'select create_share($1) t', [l]))[0].t as string;
+  assert.match(tok, /^[0-9a-f]{32}$/);
+
+  const view = (await as('anon', 'select get_shared($1) v', [tok]))[0].v;
+  assert.equal(view.items.length, 3);
+  assert.equal(view.ships.line1, '1 Main St');
+  await fails(as('anon', 'select * from shares'), /permission denied/);
+  await fails(as('anon', 'select * from fulfilments'), /permission denied/);
+
+  const r1 = (await as('anon', 'select fulfil_share($1,null,$2,$3,$4) r', [tok, [i1, i2], [i3], 'key-aaaaaaaa']))[0].r;
+  assert.deepEqual([r1.purchased.length, r1.declined.length, r1.alreadyTaken.length], [2, 1, 0]);
+  const again = (await as('anon', 'select fulfil_share($1,null,$2,$3,$4) r', [tok, [i1, i2], [i3], 'key-aaaaaaaa']))[0].r;
+  assert.deepEqual(again, r1);                                                // retry is a no-op
+
+  const second = (await as('anon', 'select fulfil_share($1,null,$2,$3,$4) r', [tok, [i1], [], 'key-bbbbbbbb']))[0].r;
+  assert.deepEqual(second.alreadyTaken, [i1]);                                // someone else already bought it
+
+  const mine = await as('nicole', 'select title,status from items order by title');
+  assert.deepEqual(mine.map((r) => `${r.title}:${r.status}`), ['Hoodie:purchased', 'Mug:declined', 'Shoes:purchased']);
+  // relist puts the declined item back in front of buyers
+  await as('nicole', `update items set status='wanted' where title='Mug'`);
+  assert.equal((await as('anon', 'select get_shared($1) v', [tok]))[0].v.items.length, 1);
+  // buyers cannot touch another list's items with a valid token
+  const other = await mkList('mom', 'Moms');
+  const oi = await mkItem('mom', other, 'Scarf');
+  const x = (await as('anon', 'select fulfil_share($1,null,$2,$3,$4) r', [tok, [oi], [], 'key-cccccccc']))[0].r;
+  assert.deepEqual(x.alreadyTaken, [oi]);
+  assert.equal((await as('mom', 'select status from items where id = $1', [oi]))[0].status, 'wanted');
+
+  await as('nicole', 'select revoke_share($1)', [tok]);
+  assert.equal((await as('anon', 'select get_shared($1) v', [tok]))[0].v.error, 'not_found');
+  await db.query('delete from lists');
+});
+
+test('private lists need the code, lock after repeated misses, and the code rotates when made private', async () => {
+  await db.query('update profiles set is_plus = true where id = $1', [U.nicole]);
+  const l = await mkList('nicole', 'Registry');
+  const publicCode = (await as('nicole', 'select access_code c from lists where id = $1', [l]))[0].c;
+  await as('nicole', `update lists set visibility='private' where id = $1`, [l]);
+  const code = (await as('nicole', 'select access_code c from lists where id = $1', [l]))[0].c;
+  assert.notEqual(code, publicCode);
+  await as('nicole', `update addresses set line1='1 Main', postal='78701' where owner_id = auth.uid()`);
+  const tok = (await as('nicole', 'select create_share($1) t', [l]))[0].t;
+  const get = async (c: string | null) => (await as('anon', 'select get_shared($1,$2) v', [tok, c]))[0].v;
+  assert.equal((await get(null)).error, 'code_required');
+  assert.equal((await get(publicCode)).error, 'bad_code');
+  assert.equal((await get(code.toLowerCase())).listName, 'Registry');
+  for (let i = 0; i < 10; i++) await get('WRONG1');
+  assert.equal((await get(code)).error, 'locked');
+  assert.equal((await as('anon', 'select id from lists')).length, 0);        // private list invisible directly
+  await db.query('delete from lists');
+});
+
+test('delete_account removes everything', async () => {
+  await mkList('mom', 'Gone');
+  await as('mom', 'select delete_account()');
+  assert.equal((await db.query('select 1 from profiles where id = $1', [U.mom])).rows.length, 0);
+  assert.equal((await db.query('select 1 from lists')).rows.length, 0);
+});

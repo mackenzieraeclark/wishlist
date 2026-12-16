@@ -8,11 +8,12 @@
     "ios": "expo start --ios",
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts"
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts supabase/tests/*.test.ts"
   },
   "dependencies": {
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "^3.2.1",
+    "@supabase/supabase-js": "^2.120.1",
     "expo": "~58.1.4",
     "expo-clipboard": "^58.0.4",
     "expo-constants": "^58.0.16",
@@ -26,9 +27,11 @@
     "react-native": "^0.89.1",
     "react-native-safe-area-context": "^5.11.1",
     "react-native-screens": "^4.31.0",
+    "react-native-url-polyfill": "^4.0.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@types/react": "^19.3.4",
     "typescript": "^7.0.2"
   }

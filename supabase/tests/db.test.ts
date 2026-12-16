@@ -8,14 +8,15 @@ const db = new PGlite({ extensions: { pgcrypto } });
 await db.exec(readFileSync(new URL('./prelude.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0002_social_profile.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0003_entitlements.sql', import.meta.url), 'utf8'));
 
-const U = {
+const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
   mom: '22222222-2222-2222-2222-222222222222',
 };
 for (const id of Object.values(U)) await db.query('insert into auth.users(id) values ($1)', [id]);
 
-type Who = keyof typeof U | 'anon';
+type Who = string;
 // Run as a Supabase role with RLS on. Each call is its own transaction.
 async function as<T = any>(who: Who, sql: string, params: any[] = []): Promise<T[]> {
   return db.transaction(async (tx) => {
@@ -132,4 +133,41 @@ test('social sign-up seeds profile name from provider metadata', async () => {
   assert.equal((await db.query<any>('select name from profiles where id = $1', [g])).rows[0].name, 'Nick Clark');
   assert.equal((await db.query<any>('select name from profiles where id = $1', [e])).rows[0].name, '');
   assert.equal((await db.query('select 1 from addresses where owner_id = $1', [g])).rows.length, 1);
+});
+
+test('entitlement: only the service role can change it; stale events are ignored', async () => {
+  const u = '55555555-5555-5555-5555-555555555555';
+  await db.query('insert into auth.users(id) values ($1)', [u]);
+  const asRole = (role: string, sql: string, params: any[] = []) => db.transaction(async (tx) => { await tx.exec(`set local role ${role}`); return (await tx.query<any>(sql, params)).rows; });
+  await assert.rejects(asRole('authenticated', 'select apply_entitlement($1, true, 1)', [u]), /permission denied/);
+  await assert.rejects(asRole('anon', 'select apply_entitlement($1, true, 1)', [u]), /permission denied/);
+  const plus = async () => (await db.query<any>('select is_plus from profiles where id = $1', [u])).rows[0].is_plus;
+  assert.equal((await asRole('service_role', 'select apply_entitlement($1, true, 100) r', [u]))[0].r, true);
+  assert.equal(await plus(), true);
+  assert.equal((await asRole('service_role', 'select apply_entitlement($1, false, 50) r', [u]))[0].r, false); // older event
+  assert.equal(await plus(), true);
+  assert.equal((await asRole('service_role', 'select apply_entitlement($1, true, 100) r', [u]))[0].r, false); // replay
+  await asRole('service_role', 'select apply_entitlement($1, false, 200)', [u]);
+  assert.equal(await plus(), false);
+  assert.equal((await asRole('service_role', 'select apply_entitlement(gen_random_uuid(), true, 5) r'))[0].r, false); // unknown user
+});
+
+test('lapsed plus keeps existing private lists private and editable, blocks new ones', async () => {
+  const u = '66666666-6666-6666-6666-666666666666';
+  U.lapse = u;
+  await db.query('insert into auth.users(id) values ($1)', [u]);
+  await db.query('update profiles set is_plus = true where id = $1', [u]);
+  const a = (await as('lapse', `insert into lists(name, visibility) values ('Reg','private') returning id`))[0].id;
+  const lists = [a];
+  for (const n of ['B', 'C', 'D']) lists.push((await as('lapse', 'insert into lists(name) values ($1) returning id', [n]))[0].id);
+  await db.query('update profiles set is_plus = false where id = $1', [u]);                       // subscription lapses
+  await as('lapse', `update lists set name = 'Registry' where id = $1`, [a]);               // still editable
+  await as('lapse', `update lists set archived = true where id = $1`, [a]);                 // archive/restore blocked only by the 3-list rule
+  await fails(as('lapse', 'update lists set archived = false where id = $1', [a]), /3 active lists/);
+  await as('lapse', 'update lists set archived = true where id = $1', [lists[1]]);
+  await as('lapse', 'update lists set archived = false where id = $1', [a]);
+  assert.equal((await as('lapse', 'select visibility from lists where id = $1', [a]))[0].visibility, 'private');
+  await fails(as('lapse', `insert into lists(name, visibility) values ('New','private')`), /plus/);
+  await as('lapse', `update lists set visibility = 'public' where id = $1`, [a]);
+  await fails(as('lapse', `update lists set visibility = 'private' where id = $1`, [a]), /plus/);
 });

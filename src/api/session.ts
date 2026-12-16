@@ -8,6 +8,7 @@ import * as AppleAuth from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { setPendingName, setSyncErrorHandler, startSync, stopSync } from './sync';
 import { appleFullName, parseAuthCallback } from './oauth';
+import { identify, unidentify, watchPlus } from './purchases';
 import { useStore } from '../store';
 
 interface SessionState { session: Session | null; ready: boolean; syncError: string | null }
@@ -20,11 +21,12 @@ export async function initSession() {
   started = true;
   const { data } = await supabase.auth.getSession();
   useSession.setState({ session: data.session, ready: true });
-  if (data.session) startSync(data.session.user.id).catch(() => {});
+  watchPlus();
+  if (data.session) { identify(data.session.user.id); startSync(data.session.user.id).catch(() => {}); }
   supabase.auth.onAuthStateChange((event, session) => {
     useSession.setState({ session, ready: true });
-    if (event === 'SIGNED_IN' && session) startSync(session.user.id).catch(() => {});
-    if (event === 'SIGNED_OUT') { stopSync(); useStore.getState().reset(); }
+    if (event === 'SIGNED_IN' && session) { identify(session.user.id); startSync(session.user.id).catch(() => {}); }
+    if (event === 'SIGNED_OUT') { unidentify(); stopSync(); useStore.getState().reset(); }
   });
 }
 

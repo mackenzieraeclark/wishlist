@@ -8,7 +8,7 @@
     "ios": "expo start --ios",
     "android": "expo start --android",
     "typecheck": "tsc --noEmit",
-    "test": "node --experimental-strip-types --test src/lib/*.test.ts src/api/*.test.ts supabase/tests/*.test.ts",
+    "test": "node --experimental-strip-types --test src/lib/*.test.ts src/api/*.test.ts supabase/tests/*.test.ts supabase/functions/*/*.test.ts",
     "test:web": "node web/test/e2e.mjs"
   },
   "dependencies": {
@@ -28,6 +28,7 @@
     "expo-web-browser": "^58.1.0",
     "react": "^19.3.1",
     "react-native": "^0.89.1",
+    "react-native-purchases": "^12.3.1",
     "react-native-safe-area-context": "^5.11.1",
     "react-native-screens": "^4.31.0",
     "react-native-url-polyfill": "^4.0.0",

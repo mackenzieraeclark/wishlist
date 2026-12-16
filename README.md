@@ -33,5 +33,5 @@ Supabase schema, RLS and share/fulfil functions are in `supabase/` (setup: `supa
 1. **Remaining backend work.** (Core is built.) Today a shared list travels inside the link and results only flow back on the same device. Needs accounts + `POST /lists/:id/share`, `GET /s/:code`, and a fulfilment callback. `src/lib/share.ts` and `resolveInbox` in `src/store.ts` are the seams. Private-list codes can only be enforced server-side.
 2. **True one-link checkout.** Retailers have no open API to place an order on a buyer's behalf. Today each brand opens in an in-app browser with the address one tap away. A real unified cart needs a commerce partner (e.g. Shopify checkout APIs, Rye, affiliate networks) and per-brand coverage.
 3. **Live product feeds.** Feed/brand products are placeholder samples in `src/lib/catalog.ts`.
-4. **Payments for Plus.** `paywall.tsx` is a dev toggle; wire StoreKit / Play Billing (RevenueCat).
+4. **Payments for Plus** are wired (RevenueCat + webhook); setup in `docs/purchases.md`. Needs your store products and keys.
 5. **Public profiles for other users** (needs backend), universal links (needs a domain), push notifications when someone buys.

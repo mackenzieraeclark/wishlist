@@ -65,12 +65,8 @@ export const useStore = create<State>()(
 
       reset: () => set({ ...initial() }),
       updateProfile: (p) => set((s) => ({ profile: { ...s.profile, ...p } })),
-      setPremium: (v) =>
-        set((s) => ({
-          profile: { ...s.profile, isPremium: v },
-          // lapsing premium makes private lists public again rather than hiding them
-          lists: v ? s.lists : s.lists.map((l) => ({ ...l, visibility: 'public' as const })),
-        })),
+      // Mirrors the server's entitlement. Lapsing never changes list visibility: existing private lists stay private.
+      setPremium: (v) => set((s) => ({ profile: { ...s.profile, isPremium: v } })),
 
       activeListCount: () => get().lists.filter((l) => !l.archived).length,
 

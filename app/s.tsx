@@ -14,7 +14,7 @@ import { c, space, type } from '../src/theme';
 
 // What the person buying sees: one list, one place, no account needed.
 export default function SharedListScreen() {
-  const { d, t } = useLocalSearchParams<{ d?: string; t?: string }>();
+  const { d, t, c: codeParam } = useLocalSearchParams<{ d?: string; t?: string; c?: string }>();
   const legacy = useMemo(() => decodeShare(d), [d]);
   const receive = useStore((s) => s.receive);
   const resolve = useStore((s) => s.resolveInbox);
@@ -36,7 +36,7 @@ export default function SharedListScreen() {
     setProblem(r.error === 'locked' ? 'Too many tries. Wait 15 minutes and try again.' : r.error === 'offline' ? 'Could not reach the server. Check your connection.' : 'This link is no longer active.');
     setStatus('error');
   };
-  useEffect(() => { if (t) load(); else if (legacy) receive(legacy); }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (t) load(codeParam); else if (legacy) receive(legacy); }, [t]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (status === 'loading') return <Screen><Small>Loading…</Small></Screen>;
   if (status === 'code') return (
@@ -68,7 +68,7 @@ export default function SharedListScreen() {
           if (!t) { resolve(shared.code, ids, removed); router.back(); return; }
           setBusy(true);
           try {
-            const r = await fulfil(t, code || undefined, ids, removed, key);
+            const r = await fulfil(t, code || codeParam || undefined, ids, removed, key);
             if (r.alreadyTaken.length) Alert.alert('Already bought', `${r.alreadyTaken.length} item(s) were just bought by someone else. Cancel those orders if you placed them.`, [{ text: 'OK', onPress: () => router.back() }]);
             else router.back();
           } catch {

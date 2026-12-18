@@ -4,13 +4,19 @@ import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { c } from '../src/theme';
+import * as Notifications from 'expo-notifications';
 import { initSession } from '../src/api/session';
+import { openFromNotification, setupNotifications } from '../src/api/push';
 
 export default function RootLayout() {
   // Deep links (wishlist://s?d=...) are handled by expo-router; this just covers a cold start edge.
   useEffect(() => {
     Linking.getInitialURL().catch(() => null);
     initSession().catch(() => null);
+    setupNotifications();
+    const sub = Notifications.addNotificationResponseReceivedListener(openFromNotification);
+    Notifications.getLastNotificationResponseAsync().then(openFromNotification).catch(() => null);
+    return () => sub.remove();
   }, []);
   return (
     <SafeAreaProvider>

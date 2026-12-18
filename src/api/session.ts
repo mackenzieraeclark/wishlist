@@ -9,6 +9,7 @@ import * as Crypto from 'expo-crypto';
 import { setPendingName, setSyncErrorHandler, startSync, stopSync } from './sync';
 import { appleFullName, parseAuthCallback } from './oauth';
 import { identify, unidentify, watchPlus } from './purchases';
+import { resyncPush, unregisterToken } from './push';
 import { useStore } from '../store';
 
 interface SessionState { session: Session | null; ready: boolean; syncError: string | null }
@@ -22,10 +23,10 @@ export async function initSession() {
   const { data } = await supabase.auth.getSession();
   useSession.setState({ session: data.session, ready: true });
   watchPlus();
-  if (data.session) { identify(data.session.user.id); startSync(data.session.user.id).catch(() => {}); }
+  if (data.session) { resyncPush(); identify(data.session.user.id); startSync(data.session.user.id).catch(() => {}); }
   supabase.auth.onAuthStateChange((event, session) => {
     useSession.setState({ session, ready: true });
-    if (event === 'SIGNED_IN' && session) { identify(session.user.id); startSync(session.user.id).catch(() => {}); }
+    if (event === 'SIGNED_IN' && session) { resyncPush(); identify(session.user.id); startSync(session.user.id).catch(() => {}); }
     if (event === 'SIGNED_OUT') { unidentify(); stopSync(); useStore.getState().reset(); }
   });
 }
@@ -38,7 +39,10 @@ export const verifyCode = async (email: string, token: string) => {
   const { error } = await supabase!.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' });
   if (error) throw error;
 };
-export const signOut = () => supabase!.auth.signOut();
+export const signOut = async () => {
+  await unregisterToken(); // the next person on this phone must not receive this account's pushes
+  return supabase!.auth.signOut();
+};
 export const deleteAccount = async () => {
   const { error } = await supabase!.rpc('delete_account');
   if (error) throw error;

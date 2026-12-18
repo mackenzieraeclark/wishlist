@@ -9,6 +9,7 @@ await db.exec(readFileSync(new URL('./prelude.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0002_social_profile.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0003_entitlements.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0004_push.sql', import.meta.url), 'utf8'));
 
 const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -170,4 +171,54 @@ test('lapsed plus keeps existing private lists private and editable, blocks new 
   await fails(as('lapse', `insert into lists(name, visibility) values ('New','private')`), /plus/);
   await as('lapse', `update lists set visibility = 'public' where id = $1`, [a]);
   await fails(as('lapse', `update lists set visibility = 'private' where id = $1`, [a]), /plus/);
+});
+
+test('push: tokens follow the signed-in user, are private, and validate', async () => {
+  const tok = 'ExponentPushToken[abc123]';
+  U.ana = '88888888-8888-8888-8888-888888888888';
+  await db.query('insert into auth.users(id) values ($1)', [U.ana]);
+  await as('nicole', 'select register_push_token($1, $2)', [tok, 'ios']);
+  assert.equal((await as('nicole', 'select * from push_tokens')).length, 1);
+  assert.equal((await as('ana', 'select * from push_tokens')).length, 0);                    // not visible to others
+  await fails(as('ana', 'insert into push_tokens(token,user_id,platform) values ($1,$2,$3)', ['ExponentPushToken[x]', U.ana, 'ios']), /permission denied/);
+  await fails(as('nicole', 'select register_push_token($1, $2)', ['not-a-token', 'ios']), /invalid token/);
+  await fails(as('anon', 'select register_push_token($1, $2)', [tok, 'ios']), /permission denied/);
+  await as('ana', 'select register_push_token($1, $2)', [tok, 'ios']);                       // phone changes hands
+  assert.equal((await as('nicole', 'select * from push_tokens')).length, 0);
+  assert.equal((await as('ana', 'select * from push_tokens')).length, 1);
+  await as('nicole', 'select unregister_push_token($1)', [tok]);                             // cannot remove someone else's
+  assert.equal((await as('ana', 'select * from push_tokens')).length, 1);
+  await as('ana', 'select unregister_push_token($1)', [tok]);
+  assert.equal((await as('ana', 'select * from push_tokens')).length, 0);
+});
+
+test('push: a purchase queues one generic notification for the owner; retries and no-ops queue none', async () => {
+  await db.query('delete from notifications');
+  const l = await mkList('nicole', 'Birthday');
+  const [a, b] = [await mkItem('nicole', l, 'Secret Gift'), await mkItem('nicole', l, 'Other')];
+  await as('nicole', `update addresses set line1='1 Main', postal='78701' where owner_id = auth.uid()`);
+  const tok = (await as('nicole', 'select create_share($1) t', [l]))[0].t;
+  const f = (p: string[], d: string[], k: string) => as('anon', 'select fulfil_share($1,null,$2,$3,$4) r', [tok, p, d, k]);
+  await f([a], [b], 'key-11111111');
+  await f([a], [b], 'key-11111111');                       // retry: same result, no second notification
+  await f([a], [], 'key-22222222');                        // already taken: nothing changed, no notification
+  const n = (await db.query<any>('select * from notifications')).rows;
+  assert.equal(n.length, 1);
+  assert.equal(n[0].user_id, U.nicole);
+  assert.equal(n[0].body, 'Birthday: 1 bought, 1 not bought');
+  assert.ok(!JSON.stringify(n[0]).includes('Secret Gift'));  // never leaks item names
+  assert.deepEqual([n[0].data.type, n[0].data.listId], ['fulfilment', l]);
+  await fails(as('nicole', 'select * from notifications'), /permission denied/);
+  await fails(as('anon', 'select * from notifications'), /permission denied/);
+  await db.query('delete from lists');
+});
+
+test('push: claim_notifications is service-only and hands each row out once', async () => {
+  await db.query('delete from notifications');
+  await db.query(`insert into notifications(user_id,title,body) values ($1,'t','b1'), ($1,'t','b2'), ($1,'t','b3')`, [U.nicole]);
+  const asRole = (role: string, sql: string, params: any[] = []) => db.transaction(async (tx) => { await tx.exec(`set local role ${role}`); return (await tx.query<any>(sql, params)).rows; });
+  await assert.rejects(asRole('authenticated', 'select * from claim_notifications(10)'), /permission denied/);
+  assert.equal((await asRole('service_role', 'select * from claim_notifications(2)')).length, 2);
+  assert.equal((await asRole('service_role', 'select * from claim_notifications(10)')).length, 1);
+  assert.equal((await asRole('service_role', 'select * from claim_notifications(10)')).length, 0);
 });

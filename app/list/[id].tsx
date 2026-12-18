@@ -10,6 +10,7 @@ import { cloudEnabled } from '../../src/api/supabase';
 import { useSession } from '../../src/api/session';
 import { pullLists, syncNow } from '../../src/api/sync';
 import { createShare, shareLink } from '../../src/api/shares';
+import { offerPush } from '../../src/api/push';
 import type { Item } from '../../src/types';
 
 export default function ListScreen() {
@@ -40,6 +41,7 @@ export default function ListScreen() {
         const token = await createShare(list.id);
         await pullLists();
         await Share.share({ message: head + shareLink(token) + tail });
+        offerPush();
       } catch (e: any) {
         Alert.alert('Could not send', e?.message ?? 'Try again.');
       }

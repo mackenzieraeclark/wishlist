@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Text, View, Pressable } from 'react-native';
 import { router } from 'expo-router';
 import { Button, Chip, Field, Label, Screen, Small, Title } from '../../src/components/ui';
@@ -6,12 +6,23 @@ import { brandById } from '../../src/lib/catalog';
 import { useStore } from '../../src/store';
 import { cloudEnabled } from '../../src/api/supabase';
 import { deleteAccount, signOut, useSession } from '../../src/api/session';
+import { disablePush, enablePush, isPushEnabled } from '../../src/api/push';
 import { space, type } from '../../src/theme';
 
 export default function Profile() {
   const { profile, updateProfile, brands, lists } = useStore();
   const session = useSession((x) => x.session);
   const syncError = useSession((x) => x.syncError);
+  const [pushOn, setPushOn] = useState(false);
+  useEffect(() => { if (session) isPushEnabled().then(setPushOn); }, [session]);
+  const togglePush = async () => {
+    if (pushOn) { await disablePush(); setPushOn(false); return; }
+    const r = await enablePush();
+    if (r === 'enabled') setPushOn(true);
+    else if (r === 'denied') Alert.alert('Notifications are off', 'Turn them on for WishList in your phone\u2019s Settings, then try again.');
+    else if (r === 'unsupported') Alert.alert('Not available here', 'Push notifications need a physical phone and a full build of the app.');
+    else Alert.alert('Could not turn on notifications', 'Please try again.');
+  };
   const a = profile.address;
   const setA = (k: keyof typeof a) => (v: string) => updateProfile({ address: { ...a, [k]: v } });
   const publicLists = lists.filter((l) => !l.archived && l.visibility === 'public');
@@ -59,6 +70,8 @@ export default function Profile() {
       <Button variant="outline" label={profile.isPremium ? 'Plus active' : 'Upgrade to Plus'} onPress={() => router.push('/paywall')} />
       {session && (
         <>
+          <Label>Notifications</Label>
+          <Button variant="outline" label={pushOn ? 'Purchase alerts: on' : 'Turn on purchase alerts'} onPress={togglePush} />
           <Label>Account</Label>
           <Button variant="ghost" label="Sign out" onPress={() => signOut()} />
           <Button variant="ghost" label="Delete account" onPress={() => Alert.alert('Delete your account?', 'Your lists, items and shipping info are permanently deleted.', [{ text: 'Cancel' }, { text: 'Delete', style: 'destructive', onPress: () => deleteAccount().catch((e) => Alert.alert('Could not delete', e.message)) }])} />

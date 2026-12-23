@@ -29,3 +29,10 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:14px;padd
 .mt8{margin-top:8px}.gap{height:16px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px}
+.mod main{max-width:720px}
+.chip{background:#fff;font:inherit;cursor:pointer}.chip.on{background:var(--text);color:#fff;border-color:var(--text)}
+.modcard{margin:16px 0;white-space:normal}.reason{white-space:pre-wrap;font-size:16px}
+.btns{display:grid;gap:8px}
+input[type=email]{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;margin:8px 0 12px}
+.modcard input.note{text-transform:none}
+input[type=text][inputmode=numeric]{letter-spacing:4px}

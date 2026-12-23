@@ -16,13 +16,27 @@ const items = [
 const view = (code) => ({ code, listName: 'Birthday', ownerName: 'Nicole', ownerHandle: 'nicole', ships: { name: 'Nicole C', line1: '1 Main St', line2: '', city: 'Austin', region: 'TX', postal: '78701', country: 'US', phone: '' }, items });
 
 const calls = []; let failNext = 0;
+const hrs = (h) => new Date(Date.now() - h * 36e5).toISOString();
+const modQueue = [
+  { id: 'r1', createdAt: hrs(30), reason: '<img src=x onerror="window.__xss=5"> rude name', status: 'open', note: null, resolvedAt: null, reporter: 'eve_e',
+    target: { id: 't1', handle: 'dan.d', name: 'Dan <b>D</b>', public: true, suspended: false, reportsOpen: 2, reportsTotal: 3, lists: [{ name: 'Birthday', items: ['Shoes', '<script>window.__xss=6</script>'] }] } },
+  { id: 'r2', createdAt: hrs(2), reason: 'spam', status: 'open', note: null, resolvedAt: null, reporter: null,
+    target: { id: 't2', handle: 'spam.z', name: '', public: true, suspended: false, reportsOpen: 1, reportsTotal: 1, lists: [] } },
+];
 const mock = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   let body = ''; req.on('data', (c) => (body += c)); req.on('end', () => {
     const fn = req.url.split('/rpc/')[1]; const b = body ? JSON.parse(body) : {};
-    calls.push({ fn, b, apikey: req.headers.apikey });
+    calls.push({ fn, b, apikey: req.headers.apikey, auth: req.headers.authorization, url: req.url });
     const send = (o, s = 200) => { res.writeHead(s, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
+    if (req.url === '/auth/v1/otp') return send({});
+    if (req.url === '/auth/v1/verify') return b.token === '123456' ? send({ access_token: b.email.startsWith('mod') ? 'mod-jwt' : 'user-jwt' }) : send({ msg: 'Token has expired or is invalid' }, 403);
+    if (fn === 'is_moderator') return send(req.headers.authorization === 'Bearer mod-jwt');
+    if (fn && fn.startsWith('mod_') && req.headers.authorization !== 'Bearer mod-jwt') return send({ message: 'not a moderator' }, 403);
+    if (fn === 'mod_list_reports') return send(modQueue.filter((r) => r.status === b.p_status));
+    if (fn === 'mod_resolve_report') { const r = modQueue.find((x) => x.id === b.p_id); r.status = b.p_outcome; r.note = b.p_note; r.resolvedAt = new Date().toISOString(); return send(null, 200); }
+    if (fn === 'mod_set_suspended') { modQueue.forEach((r) => { if (r.target.id === b.p_target) { r.target.suspended = b.p_suspended; if (b.p_suspended) { r.target.public = false; if (r.status === 'open') r.status = 'actioned'; } } }); return send(null, 200); }
     if (fn === 'get_shared') {
       if (b.p_token === T) return send(view(T));
       if (b.p_token === PRIV) return send(!b.p_code ? { error: 'code_required' } : b.p_code.toUpperCase() === 'ABC234' ? view(PRIV) : { error: 'bad_code' });
@@ -47,6 +61,7 @@ const site = http.createServer((req, res) => {
   let p = new URL(req.url, 'http://x').pathname;
   if (p.startsWith('/s/')) p = '/s.html';
   if (p.startsWith('/u/')) p = '/u.html';
+  if (p === '/mod') p = '/mod.html';
   if (p === '/config.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(`window.WISHLIST_CONFIG={supabaseUrl:'${mockOrigin}',supabaseAnonKey:'anon-key',appScheme:'wishlist'}`); }
   const f = join(WEB, p === '/' ? 'index.html' : p);
   if (!existsSync(f)) { res.writeHead(404); return res.end(); }
@@ -61,7 +76,7 @@ async function page() {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 800 } });
   const pg = await ctx.newPage();
   const problems = [];
-  pg.on('console', (m) => { if (m.type() === 'error' && !/status of 500/.test(m.text())) problems.push(m.text()); });
+  pg.on('console', (m) => { if (m.type() === 'error' && !/status of (500|403)/.test(m.text())) problems.push(m.text()); });
   pg.on('pageerror', (e) => problems.push(String(e)));
   return { pg, problems };
 }
@@ -148,4 +163,45 @@ try {
     await pg.goto(`${base}/u.html?h=%3Cscript%3E`);
     await pg.waitForSelector('text=isn’t valid');
     ok('profile: unknown/hidden, malformed handles never reach the server'); }
+
+  // 5. moderation
+  { const { pg, problems } = await page();
+    await pg.goto(`${base}/mod`);
+    await pg.waitForSelector('h1:text("Moderation")');
+    await pg.fill('input[type=email]', 'someone@example.com'); await pg.click('text=Email me a code');
+    await pg.fill('input[aria-label=Code]', '000000'); await pg.click('button:text("Sign in")');
+    await pg.waitForSelector('[role=alert]');                                  // wrong code is shown, not swallowed
+    await pg.fill('input[aria-label=Code]', '123456'); await pg.click('button:text("Sign in")');
+    await pg.waitForSelector('text=not a moderator');                          // a normal user gets nothing
+    assert.equal(calls.filter((c) => c.fn === 'mod_list_reports').length, 0);
+    await pg.fill('input[type=email]', 'mod@example.com'); await pg.click('text=Email me a code');
+    await pg.fill('input[aria-label=Code]', '123456'); await pg.click('button:text("Sign in")');
+    await pg.waitForSelector('.modcard');
+    assert.equal(await pg.locator('.modcard').count(), 2);
+    assert.equal(await pg.locator('.modcard').first().locator('.title').innerText(), 'Dan <b>D</b> @dan.d');   // literal text, not HTML
+    assert.equal(await pg.locator('.modcard b, .modcard img, .modcard script').count(), 0);
+    assert.equal(await pg.evaluate(() => window.__xss), undefined);
+    assert.match(await pg.locator('.modcard').first().innerText(), /Waiting 30h[\s\S]*reported by @eve_e[\s\S]*2 open reports/i);
+    assert.match(await pg.locator('.modcard').nth(1).innerText(), /a deleted account/i);
+    assert.equal(calls.filter((c) => c.fn === 'mod_list_reports').at(-1).auth, 'Bearer mod-jwt');   // acts as the signed-in user, not the anon key
+    if (process.env.SHOT3) await pg.screenshot({ path: process.env.SHOT3, fullPage: true });
+    // dismiss the second report with a note
+    await pg.locator('.modcard').nth(1).locator('input.note').fill('just spam, no content');
+    await pg.locator('.modcard').nth(1).locator('button:text("Dismiss")').click();
+    await pg.waitForFunction(() => document.querySelectorAll('.modcard').length === 1);
+    assert.deepEqual(calls.filter((c) => c.fn === 'mod_resolve_report').at(-1).b, { p_id: 'r2', p_outcome: 'dismissed', p_note: 'just spam, no content' });
+    // suspending needs a second tap
+    const sus = pg.locator('.modcard').first().locator('button:text("Suspend account")');
+    await sus.click();
+    assert.equal(calls.filter((c) => c.fn === 'mod_set_suspended').length, 0);
+    await pg.locator('.modcard').first().locator('button:text("Tap again to confirm")').click();
+    await pg.waitForSelector('text=No open reports');
+    assert.deepEqual(calls.filter((c) => c.fn === 'mod_set_suspended').at(-1).b, { p_target: 't1', p_suspended: true, p_note: '' });
+    await pg.click('button:text("Actioned")');
+    await pg.waitForSelector('.modcard');
+    assert.match(await pg.locator('.modcard').first().innerText(), /Suspended/);
+    await pg.click('button:text("Dismissed")');
+    await pg.waitForSelector('text=just spam, no content');
+    assert.deepEqual(problems, []);
+    ok('moderation: sign-in gate, hostile text inert, dismiss with note, two-tap suspend, history tabs, no CSP errors'); }
 } finally { await browser.close(); mock.close(); site.close(); }

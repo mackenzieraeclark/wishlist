@@ -12,6 +12,7 @@ await db.exec(readFileSync(new URL('../migrations/0003_entitlements.sql', import
 await db.exec(readFileSync(new URL('../migrations/0004_push.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0005_public_profiles.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0006_preview_quota.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0007_moderation.sql', import.meta.url), 'utf8'));
 
 const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -321,4 +322,65 @@ test('link preview quota: per user, per hour, service role only', async () => {
   assert.equal(await hit(U.eve), true);                                                   // other users unaffected
   await db.query(`update link_preview_hits set at = now() - interval '2 hours' where user_id = $1`, [U.dan]);
   assert.equal(await hit(U.dan), true);                                                   // window slides
+});
+
+// ---------------- moderation ----------------
+Object.assign(U, { modx: '99999999-9999-9999-9999-999999999993' });
+await db.query('insert into auth.users(id) values ($1)', [U.modx]);
+
+test('moderation: only listed moderators can read the queue or act; no one can self-promote', async () => {
+  for (const who of ['dan', 'eve', 'anon']) {
+    await fails(as(who, `select mod_list_reports()`), /not a moderator|permission denied/);
+    await fails(as(who, `select mod_set_suspended($1, true)`, [U.eve]), /not a moderator|permission denied/);
+  }
+  await fails(as('eve', `insert into moderators(user_id) values (auth.uid())`), /permission denied/);
+  await fails(as('eve', `select * from moderators`), /permission denied/);
+  await fails(as('eve', `update profiles set suspended_at = null where id = auth.uid()`), /permission denied/);
+  assert.equal((await as('modx', `select is_moderator() m`))[0].m, false);
+  await db.query('insert into moderators(user_id) values ($1)', [U.modx]);
+  assert.equal((await as('modx', `select is_moderator() m`))[0].m, true);
+});
+
+test('moderation: queue shows the reported public content, oldest first, never private lists or addresses', async () => {
+  const q = (await as('modx', `select mod_list_reports('open', 100) q`))[0].q;
+  assert.ok(q.length >= 1);
+  const first = q[0];
+  assert.equal(first.target.handle, 'dan.d');
+  assert.equal(first.reporter, 'eve_e');
+  assert.ok(first.target.reportsOpen >= 1);
+  assert.deepEqual(first.target.lists.map((l: any) => l.name).sort(), ['Birthday', 'Links']);
+  const json = JSON.stringify(q);
+  for (const leak of ['Hidden thing', 'Registry', 'access_code', 'line1']) assert.ok(!json.includes(leak), leak);
+  const times = q.map((r: any) => r.createdAt); assert.deepEqual(times, [...times].sort());
+});
+
+test('moderation: dismiss and action close one report each, once, with an audit trail', async () => {
+  const q = (await as('modx', `select mod_list_reports('open', 100) q`))[0].q;
+  await as('modx', `select mod_resolve_report($1, 'dismissed', 'not a violation')`, [q[0].id]);
+  await as('modx', `select mod_resolve_report($1, 'actioned', 'warned user')`, [q[1].id]);
+  await fails(as('modx', `select mod_resolve_report($1, 'dismissed')`, [q[0].id]), /report not open/);
+  await fails(as('modx', `select mod_resolve_report($1, 'banana')`, [q[2].id]), /bad outcome/);
+  const done = (await as('modx', `select mod_list_reports('dismissed', 10) q`))[0].q;
+  assert.deepEqual([done.length, done[0].note], [1, 'not a violation']);
+  const log = (await db.query<any>('select action, note, moderator from mod_actions order by id')).rows;
+  assert.deepEqual(log.map((l) => l.action), ['dismiss', 'action']);
+  assert.equal(log[0].moderator, U.modx);
+});
+
+test('moderation: suspending hides the profile for everyone, closes open reports, and sticks until restored', async () => {
+  assert.ok(await prof('anon', 'dan.d'));
+  await fails(as('modx', `select mod_set_suspended($1, true)`, [U.modx]), /cannot moderate yourself/);
+  await as('modx', `select mod_set_suspended($1, true, 'harassment')`, [U.dan]);
+  assert.equal(await prof('anon', 'dan.d'), null);
+  assert.equal(await prof('eve', 'dan.d'), null);
+  assert.equal((await db.query<any>(`select count(*)::int n from reports where target = $1 and status = 'open'`, [U.dan])).rows[0].n, 0);
+  // the owner cannot turn it back on
+  await as('dan', `update profiles set profile_public = true where id = auth.uid()`);
+  assert.equal(await prof('anon', 'dan.d'), null);
+  // restore lifts the suspension but does not republish on its own
+  await as('modx', `select mod_set_suspended($1, false, 'appeal upheld')`, [U.dan]);
+  assert.equal(await prof('anon', 'dan.d'), null);
+  await as('dan', `update profiles set profile_public = true where id = auth.uid()`);
+  assert.ok(await prof('anon', 'dan.d'));
+  assert.deepEqual((await db.query<any>('select action from mod_actions order by id')).rows.map((r) => r.action).slice(-2), ['suspend', 'restore']);
 });

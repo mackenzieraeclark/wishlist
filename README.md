@@ -10,6 +10,12 @@ npm test            # link-preview parser tests
 npm run typecheck
 ```
 
+## Preview in a browser
+```bash
+npm run web      # opens http://localhost:8081, best viewed in a phone-sized window (devtools -> device toolbar)
+```
+Runs the same app on react-native-web. Everything local works (lists, brands, archive, add by link, purchaser preview). Differences from a phone: dialogs are in-page, "share" uses the browser share sheet or copies to the clipboard, and push, Apple sign-in and purchases are unavailable. "Add by link" fetches pages from the browser, so many shops will be blocked by CORS there; on a phone it works.
+
 ## Ship
 ```bash
 npm i -g eas-cli && eas login

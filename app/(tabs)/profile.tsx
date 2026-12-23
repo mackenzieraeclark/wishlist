@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Text, View, Pressable } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
+import { Alert } from '../../src/lib/alert';
 import { router } from 'expo-router';
 import { Button, Chip, Field, Label, Screen, Small, Title } from '../../src/components/ui';
 import { brandById } from '../../src/lib/catalog';

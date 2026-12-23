@@ -1,5 +1,7 @@
 import React, { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
+import { Platform } from 'react-native';
+import { AlertHost } from '../src/lib/alert';
 import { StatusBar } from 'expo-status-bar';
 import * as Linking from 'expo-linking';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -13,6 +15,7 @@ export default function RootLayout() {
   useEffect(() => {
     Linking.getInitialURL().catch(() => null);
     initSession().catch(() => null);
+    if (Platform.OS === 'web') return;
     setupNotifications();
     const sub = Notifications.addNotificationResponseReceivedListener(openFromNotification);
     Notifications.getLastNotificationResponseAsync().then(openFromNotification).catch(() => null);
@@ -21,6 +24,7 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <StatusBar style="dark" />
+      <AlertHost />
       <Stack screenOptions={{ headerShadowVisible: false, headerTintColor: c.text, headerStyle: { backgroundColor: c.bg }, headerTitleStyle: { fontWeight: '600' }, contentStyle: { backgroundColor: c.bg }, headerBackButtonDisplayMode: 'minimal' }}>
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="list/[id]" options={{ title: '' }} />

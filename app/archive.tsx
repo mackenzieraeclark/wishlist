@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Alert } from '../src/lib/alert';
 import { router } from 'expo-router';
 import { Empty, ItemRow, Label, Screen, Small } from '../src/components/ui';
 import { useStore } from '../src/store';

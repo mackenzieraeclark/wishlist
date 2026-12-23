@@ -1,5 +1,6 @@
 import React from 'react';
-import { Alert, Pressable, Share, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
+import { Alert } from '../../src/lib/alert';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Button, Empty, ItemRow, Label, Screen, Small } from '../../src/components/ui';
@@ -10,6 +11,7 @@ import { cloudEnabled } from '../../src/api/supabase';
 import { useSession } from '../../src/api/session';
 import { pullLists, syncNow } from '../../src/api/sync';
 import { createShare, shareLink } from '../../src/api/shares';
+import { shareText } from '../../src/lib/shareText';
 import { offerPush } from '../../src/api/push';
 import type { Item } from '../../src/types';
 
@@ -40,7 +42,7 @@ export default function ListScreen() {
         await syncNow(); // make sure the server has the latest items and address
         const token = await createShare(list.id);
         await pullLists();
-        await Share.share({ message: head + shareLink(token) + tail });
+        await shareText(head + shareLink(token) + tail);
         offerPush();
       } catch (e: any) {
         Alert.alert('Could not send', e?.message ?? 'Try again.');
@@ -48,7 +50,7 @@ export default function ListScreen() {
       return;
     }
     st.markSent(list.id);
-    await Share.share({ message: head + shareUrl(buildShared(list, st.items, p)) + tail });
+    await shareText(head + shareUrl(buildShared(list, st.items, p)) + tail);
   };
 
   const togglePrivacy = () => {

@@ -1,4 +1,5 @@
-import { Alert, Platform } from 'react-native';
+import { Platform } from 'react-native';
+import { Alert } from '../lib/alert';
 import * as Notifications from 'expo-notifications';
 import * as Device from 'expo-device';
 import Constants from 'expo-constants';
@@ -11,6 +12,7 @@ const ASKED_KEY = 'push-asked';   // we already offered once; don't nag
 
 /** Call once at startup: how to show a push while the app is open, and the Android channel. */
 export function setupNotifications() {
+  if (Platform.OS === 'web') return;
   Notifications.setNotificationHandler({
     handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
   });
@@ -22,7 +24,7 @@ export function setupNotifications() {
 export type EnableResult = 'enabled' | 'denied' | 'unsupported' | 'signed-out' | 'error';
 
 export async function enablePush(): Promise<EnableResult> {
-  if (!supabase) return 'unsupported';
+  if (!supabase || Platform.OS === 'web') return 'unsupported';
   if (!Device.isDevice) return 'unsupported'; // simulators cannot receive remote pushes
   const { data } = await supabase.auth.getSession();
   if (!data.session) return 'signed-out';

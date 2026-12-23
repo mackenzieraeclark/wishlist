@@ -10,9 +10,11 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-strip-types --test src/lib/*.test.ts src/api/*.test.ts supabase/tests/*.test.ts supabase/functions/*/*.test.ts",
     "test:web": "node web/test/e2e.mjs",
-    "gen:web-brands": "node --experimental-strip-types scripts/gen-web-brands.ts"
+    "gen:web-brands": "node --experimental-strip-types scripts/gen-web-brands.ts",
+    "web": "expo start --web"
   },
   "dependencies": {
+    "@expo/metro-runtime": "^58.0.19",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "^3.2.1",
     "@supabase/supabase-js": "^2.120.1",
@@ -30,11 +32,13 @@
     "expo-status-bar": "^58.0.6",
     "expo-web-browser": "^58.1.0",
     "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "react-native": "^0.89.1",
     "react-native-purchases": "^12.3.1",
     "react-native-safe-area-context": "^5.11.1",
     "react-native-screens": "^4.31.0",
     "react-native-url-polyfill": "^4.0.0",
+    "react-native-web": "^0.22.0",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

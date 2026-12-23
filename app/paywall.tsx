@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Alert, Linking, Platform, Text, View } from 'react-native';
+import { Linking, Platform, Text, View } from 'react-native';
+import { Alert } from '../src/lib/alert';
 import { router } from 'expo-router';
 import type { PurchasesPackage } from 'react-native-purchases';
 import { Button, Screen, Small, Title } from '../src/components/ui';

@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Alert, Share, Text, View, Pressable } from 'react-native';
+import { Text, View, Pressable } from 'react-native';
+import { Alert } from '../lib/alert';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, Field, Label, Small } from './ui';
+import { shareText } from '../lib/shareText';
 import { useStore } from '../store';
 import { cleanHandle, profileLink, validHandle } from '../api/links';
 import { handleAvailable, myBlocks, unblockUser } from '../api/people';
@@ -38,7 +40,7 @@ export function PeopleSection() {
       {profile.profilePublic && (
         <View style={{ marginTop: 8, gap: 8 }}>
           <Button variant="ghost" label="Preview my profile" disabled={!canShare} onPress={() => router.push(`/u/${profile.handle}`)} />
-          <Button variant="ghost" label="Share my profile" disabled={!canShare} onPress={() => Share.share({ message: `${profile.name || 'My'} wish list profile: ${profileLink(profile.handle)}` })} />
+          <Button variant="ghost" label="Share my profile" disabled={!canShare} onPress={() => shareText(`${profile.name || 'My'} wish list profile: ${profileLink(profile.handle)}`)} />
           {!canShare && <Small>Choose a handle above to share your profile.</Small>}
         </View>
       )}

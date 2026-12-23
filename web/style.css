@@ -27,3 +27,5 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:14px;padd
 .center{text-align:center;padding:48px 8px}
 [hidden]{display:none!important}
 .mt8{margin-top:8px}.gap{height:16px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:6px 14px;font-size:13px}

@@ -23,7 +23,7 @@ function current(): Snap {
     lists: Object.fromEntries(s.lists.map((l) => [l.id, JSON.stringify(listToRow(l))])),
     items: Object.fromEntries(s.items.map((i) => [i.id, JSON.stringify(itemToRow(i))])),
     brands: [...s.brands].sort(),
-    profile: JSON.stringify([s.profile.name, s.profile.handle, s.profile.address]),
+    profile: JSON.stringify([s.profile.name, s.profile.handle, s.profile.profilePublic, s.profile.address]),
   };
 }
 
@@ -59,7 +59,7 @@ async function run() {
       // profile + address
       if (now.profile !== snap.profile) {
         const p = st.profile;
-        const a = await sb.from('profiles').update({ name: p.name, handle: p.handle || null }).eq('id', uid);
+        const a = await sb.from('profiles').update({ name: p.name, handle: p.handle || null, profile_public: p.profilePublic }).eq('id', uid);
         const b = await sb.from('addresses').upsert(addressToRow(p.address, uid));
         if (!fail('profile', a.error) && !fail('address', b.error)) next.profile = now.profile;
       }
@@ -114,7 +114,7 @@ export async function pullLists() {
 export async function pull() {
   if (!supabase || !userId) return;
   const [p, a, l, i, b] = await Promise.all([
-    supabase.from('profiles').select('*').eq('id', userId).single(),
+    supabase.rpc('my_profile'),
     supabase.from('addresses').select('*').eq('owner_id', userId).maybeSingle(),
     supabase.from('lists').select('*').eq('owner_id', userId),
     supabase.from('items').select('*').eq('owner_id', userId),
@@ -128,7 +128,7 @@ export async function pull() {
 
   if (remoteEmpty && localHasData) {
     // first sign-in from a device that already has lists: keep them and upload
-    useStore.setState((s) => ({ profile: { ...s.profile, isPremium: !!p.data?.is_plus } }));
+    useStore.setState((s) => ({ profile: { ...s.profile, isPremium: !!p.data?.is_plus, profilePublic: p.data?.profile_public ?? true } }));
     snap = { ...empty(), profile: '' };
     schedule();
     return;
@@ -137,7 +137,7 @@ export async function pull() {
     lists: (l.data ?? []).map(rowToList),
     items: (i.data ?? []).map(rowToItem),
     brands: (b.data ?? []).map((x: any) => x.brand_id),
-    profile: { name: p.data?.name ?? '', handle: p.data?.handle ?? '', isPremium: !!p.data?.is_plus, address: a.data ? rowToAddress(a.data) : s.profile.address },
+    profile: { name: p.data?.name ?? '', handle: p.data?.handle ?? '', isPremium: !!p.data?.is_plus, profilePublic: p.data?.profile_public ?? true, address: a.data ? rowToAddress(a.data) : s.profile.address },
   }));
   snap = current();
   if (pendingName && !useStore.getState().profile.name) useStore.getState().updateProfile({ name: pendingName });

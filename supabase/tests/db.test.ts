@@ -10,6 +10,7 @@ await db.exec(readFileSync(new URL('../migrations/0001_init.sql', import.meta.ur
 await db.exec(readFileSync(new URL('../migrations/0002_social_profile.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0003_entitlements.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0004_push.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0005_public_profiles.sql', import.meta.url), 'utf8'));
 
 const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -31,7 +32,7 @@ const mkList = (who: Who, name: string) => as(who, 'insert into lists(name) valu
 const mkItem = (who: Who, list: string, title: string) => as(who, 'insert into items(list_id,title,brand,price) values ($1,$2,$3,10) returning id', [list, title, 'Nike']).then((r) => r[0].id as string);
 
 test('signup creates profile + address', async () => {
-  assert.equal((await as('nicole', 'select * from profiles where id = auth.uid()')).length, 1);
+  assert.equal((await as('nicole', 'select id from profiles where id = auth.uid()')).length, 1);
   assert.equal((await as('nicole', 'select * from addresses')).length, 1);
 });
 
@@ -54,12 +55,12 @@ test('client cannot grant itself plus, or make private lists', async () => {
 test('users cannot read or write each other\'s data; addresses are never public', async () => {
   const l = await mkList('nicole', 'Birthday');
   await mkItem('nicole', l, 'Sneakers');
-  assert.equal((await as('mom', 'select * from items')).length, 1);          // public list items are readable
+  assert.equal((await as('mom', 'select * from items')).length, 0);          // strangers have no direct table access
   assert.equal((await as('mom', 'select * from addresses where owner_id = $1', [U.nicole])).length, 0);
   await fails(as('mom', 'insert into items(list_id,title) values ($1,$2)', [l, 'hijack']), /does not belong/);
   assert.equal((await as('mom', 'update lists set name = $1 where id = $2 returning id', ['x', l])).length, 0);
   await fails(as('anon', 'select access_code from lists'), /permission denied/);
-  assert.equal((await as('anon', 'select id from lists')).length, 1);         // public list visible without account
+  await fails(as('anon', 'select id from lists'), /permission denied/);       // public lists are served only by get_public_profile
   await db.query('delete from lists');
 });
 
@@ -117,7 +118,7 @@ test('private lists need the code, lock after repeated misses, and the code rota
   assert.equal((await get(code.toLowerCase())).listName, 'Registry');
   for (let i = 0; i < 10; i++) await get('WRONG1');
   assert.equal((await get(code)).error, 'locked');
-  assert.equal((await as('anon', 'select id from lists')).length, 0);        // private list invisible directly
+  await fails(as('anon', 'select id from lists'), /permission denied/);
   await db.query('delete from lists');
 });
 
@@ -221,4 +222,91 @@ test('push: claim_notifications is service-only and hands each row out once', as
   assert.equal((await asRole('service_role', 'select * from claim_notifications(2)')).length, 2);
   assert.equal((await asRole('service_role', 'select * from claim_notifications(10)')).length, 1);
   assert.equal((await asRole('service_role', 'select * from claim_notifications(10)')).length, 0);
+});
+
+// ---------------- public profiles ----------------
+const prof = async (viewer: Who, handle: string) => (await as(viewer, 'select get_public_profile($1) p', [handle]))[0].p;
+
+test('public profile: exact handle only, shows brands + public lists + wanted items, nothing private', async () => {
+  const u = { dan: '99999999-9999-9999-9999-999999999991', eve: '99999999-9999-9999-9999-999999999992' };
+  Object.assign(U, u);
+  for (const id of Object.values(u)) await db.query('insert into auth.users(id) values ($1)', [id]);
+  await as('dan', `update profiles set name = 'Dan', handle = 'dan.d' where id = auth.uid()`);
+  await db.query('update profiles set is_plus = true where id = $1', [u.dan]);
+  await as('dan', `insert into brand_follows(user_id, brand_id) values (auth.uid(), 'arcteryx'), (auth.uid(), 'nike')`);
+  const pub = await mkList('dan', 'Birthday');
+  const priv = (await as('dan', `insert into lists(name, visibility) values ('Registry','private') returning id`))[0].id;
+  const [i1, i2, i3] = [await mkItem('dan', pub, 'Shoes'), await mkItem('dan', pub, 'Bought one'), await mkItem('dan', pub, 'Archived one')];
+  await mkItem('dan', priv, 'Hidden thing');
+  await as('dan', `update items set status = 'purchased' where id = $1`, [i2]);
+  await as('dan', `update items set archived = true where id = $1`, [i3]);
+
+  for (const viewer of ['anon', 'eve']) {
+    const p = await prof(viewer, '@Dan.D ');                               // case, @ and spaces are forgiven
+    assert.deepEqual([p.name, p.handle, p.brands], ['Dan', 'dan.d', ['arcteryx', 'nike']]);
+    assert.deepEqual(p.lists.map((l: any) => l.name), ['Birthday']);       // private list absent
+    assert.deepEqual(p.lists[0].items.map((i: any) => i.title), ['Shoes']); // purchased + archived absent
+    const json = JSON.stringify(p);
+    for (const leak of ['is_plus', 'access_code', 'address', 'Hidden thing', 'Registry']) assert.ok(!json.includes(leak), leak);
+  }
+  assert.equal(await prof('anon', 'nobody'), null);
+  assert.equal(await prof('anon', 'da'), null);                            // no prefix / fuzzy matching
+  // strangers cannot read the profile rows or follows directly, and nobody sees Plus status
+  assert.equal((await as('eve', 'select id from profiles')).length, 1);     // only their own row
+  await fails(as('eve', 'select is_plus from profiles'), /permission denied/);
+  assert.equal((await as('eve', 'select * from brand_follows')).length, 0);
+  await fails(as('anon', 'select * from brand_follows'), /permission denied/);
+  assert.equal((await as('dan', 'select my_profile() p'))[0].p.is_plus, true);
+  assert.equal((await as('eve', 'select my_profile() p'))[0].p.is_plus, false);
+  void i1;
+});
+
+test('public profile: hiding it removes lists and brands for everyone but the owner still reads their own', async () => {
+  await as('dan', 'update profiles set profile_public = false where id = auth.uid()');
+  assert.equal(await prof('anon', 'dan.d'), null);
+  assert.equal(await prof('eve', 'dan.d'), null);
+  assert.equal((await as('dan', 'select my_profile() p'))[0].p.profile_public, false);
+  assert.equal((await as('eve', 'update profiles set profile_public = false where id = $1 returning id', [U.dan])).length, 0); // cannot touch others' rows
+  await as('dan', 'update profiles set profile_public = true where id = auth.uid()');
+  assert.ok(await prof('anon', 'dan.d'));
+});
+
+test('handles: unique, reserved words rejected, availability check', async () => {
+  await fails(as('eve', `update profiles set handle = 'dan.d' where id = auth.uid()`), /duplicate|unique/);
+  await fails(as('eve', `update profiles set handle = 'admin' where id = auth.uid()`), /handle_not_reserved|check/);
+  await fails(as('eve', `update profiles set handle = 'a' where id = auth.uid()`), /check/);
+  assert.equal((await as('eve', `select handle_available('dan.d') a`))[0].a, false);
+  assert.equal((await as('eve', `select handle_available('eve_e') a`))[0].a, true);
+  assert.equal((await as('eve', `select handle_available('admin') a`))[0].a, false);
+  assert.equal((await as('dan', `select handle_available('dan.d') a`))[0].a, true);     // your own is fine
+  await fails(as('anon', `select handle_available('eve_e') a`), /permission denied/);   // not for anonymous callers
+});
+
+test('block hides both ways; report is recorded, bounded and private', async () => {
+  await as('eve', `update profiles set name = 'Eve', handle = 'eve_e' where id = auth.uid()`);
+  await as('eve', `select block_user('@dan.d')`);
+  assert.equal(await prof('eve', 'dan.d'), null);          // blocker no longer sees them
+  assert.equal(await prof('dan', 'eve_e'), null);          // and they no longer see the blocker
+  assert.ok(await prof('anon', 'dan.d'));                  // everyone else still can
+  assert.deepEqual((await as('eve', 'select * from my_blocks()')).map((r) => r.handle), ['dan.d']);
+  assert.equal((await as('dan', 'select * from blocks')).length, 0);
+  await as('eve', `select unblock_user('dan.d')`);
+  assert.ok(await prof('eve', 'dan.d'));
+
+  await as('eve', `select report_user('dan.d', 'spam')`);
+  await as('eve', `select report_user('eve_e', 'myself')`);  // self-report ignored
+  const rows = (await db.query<any>('select * from reports')).rows;
+  assert.equal(rows.length, 1);
+  assert.deepEqual([rows[0].reporter, rows[0].target, rows[0].reason], [U.eve, U.dan, 'spam']);
+  await fails(as('eve', 'select * from reports'), /permission denied/);
+  await fails(as('anon', `select report_user('dan.d','x')`), /permission denied/);
+  for (let i = 0; i < 19; i++) await as('eve', `select report_user('dan.d', 'again')`);
+  await fails(as('eve', `select report_user('dan.d', 'again')`), /too many reports/);
+});
+
+test('item links must be http(s)', async () => {
+  const l = await mkList('dan', 'Links');
+  await fails(as('dan', `insert into items(list_id,title,url) values ($1,'x','javascript:alert(1)')`, [l]), /items_url_http|check/);
+  await fails(as('dan', `insert into items(list_id,title,image_url) values ($1,'x','file:///etc/passwd')`, [l]), /items_image_http|check/);
+  await as('dan', `insert into items(list_id,title,url,image_url) values ($1,'ok','https://a.com/p','http://a.com/i.jpg')`, [l]);
 });

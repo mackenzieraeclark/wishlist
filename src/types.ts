@@ -45,6 +45,7 @@ export interface Profile {
   handle: string;
   address: Address;
   isPremium: boolean;
+  profilePublic: boolean;
 }
 
 export interface Brand {
@@ -70,4 +71,11 @@ export interface SharedList {
   ownerHandle: string;
   ships: { name: string; line1: string; line2: string; city: string; region: string; postal: string; country: string; phone: string };
   items: Pick<Item, 'id' | 'title' | 'brand' | 'url' | 'imageUrl' | 'price' | 'currency' | 'note'>[];
+}
+
+export interface PublicProfile {
+  name: string;
+  handle: string;
+  brands: string[];
+  lists: { id: string; name: string; kind: ListKind; items: Pick<Item, 'id' | 'title' | 'brand' | 'url' | 'imageUrl' | 'price' | 'currency' | 'note'>[] }[];
 }

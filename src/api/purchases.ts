@@ -46,10 +46,11 @@ export const restore = () => Purchases.restorePurchases();
 export async function refreshPlus(): Promise<boolean | null> {
   const uid = useSession.getState().session?.user.id;
   if (!supabase || !uid) return null;
-  const { data, error } = await supabase.from('profiles').select('is_plus').eq('id', uid).single();
+  const { data, error } = await supabase.rpc('my_profile');
   if (error || !data) return null;
-  if (useStore.getState().profile.isPremium !== data.is_plus) useStore.getState().setPremium(data.is_plus);
-  return data.is_plus;
+  const plus = !!data.is_plus;
+  if (useStore.getState().profile.isPremium !== plus) useStore.getState().setPremium(plus);
+  return plus;
 }
 
 /** After a purchase the webhook takes a moment; poll until the server says Plus (or give up). */

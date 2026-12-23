@@ -7,6 +7,7 @@ import { useStore } from '../../src/store';
 import { cloudEnabled } from '../../src/api/supabase';
 import { deleteAccount, signOut, useSession } from '../../src/api/session';
 import { disablePush, enablePush, isPushEnabled } from '../../src/api/push';
+import { HandleHint, PeopleSection } from '../../src/components/PeopleSection';
 import { space, type } from '../../src/theme';
 
 export default function Profile() {
@@ -44,6 +45,7 @@ export default function Profile() {
       )}
       <Field label="Name" value={profile.name} onChangeText={(name) => updateProfile({ name })} />
       <Field label="Handle" value={profile.handle} onChangeText={(handle) => updateProfile({ handle: handle.replace(/[^a-z0-9_.]/gi, '').toLowerCase() })} autoCapitalize="none" />
+      {session && <HandleHint handle={profile.handle} />}
 
       <Label>Brands I like</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
@@ -52,6 +54,8 @@ export default function Profile() {
 
       <Label>Public lists</Label>
       {publicLists.length === 0 ? <Small>None yet.</Small> : publicLists.map((l) => <Pressable key={l.id} onPress={() => router.push(`/list/${l.id}`)}><Text style={[type.body, { paddingVertical: 6 }]}>{l.name}</Text></Pressable>)}
+
+      {session && <PeopleSection />}
 
       <Label>Shipping info</Label>
       <Small style={{ marginBottom: space.md }}>Enter it once. Anyone buying from your list ships here, and never has to type it again.</Small>

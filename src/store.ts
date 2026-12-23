@@ -50,6 +50,7 @@ const initial = () => ({
     name: '',
     handle: '',
     isPremium: false,
+    profilePublic: true,
     address: { name: '', line1: '', line2: '', city: '', region: '', postal: '', country: 'US', phone: '' },
   } as Profile,
   lists: [] as WishList[],

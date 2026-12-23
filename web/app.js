@@ -1,48 +1,15 @@
 (function () {
   'use strict';
-  var cfg = window.WISHLIST_CONFIG || {};
+  var WL = window.WL;
+  var cfg = WL.cfg, el = WL.el, safeUrl = WL.safeUrl, money = WL.money, uuid = WL.uuid, rpc = WL.rpc;
   var root = document.getElementById('root');
 
-  // ---------- helpers (all data is inserted with textContent, never innerHTML) ----------
-  function el(tag, props, children) {
-    var n = document.createElement(tag);
-    Object.keys(props || {}).forEach(function (k) {
-      if (k === 'text') n.textContent = props[k];
-      else if (k === 'class') n.className = props[k];
-      else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), props[k]);
-      else if (props[k] !== undefined && props[k] !== null) n.setAttribute(k, props[k]);
-    });
-    (children || []).forEach(function (c) { if (c) n.appendChild(c); });
-    return n;
-  }
-  function safeUrl(u) {
-    try { var x = new URL(u); return x.protocol === 'https:' || x.protocol === 'http:' ? x.toString() : null; } catch (e) { return null; }
-  }
-  function money(n, cur) {
-    if (n === null || n === undefined) return '';
-    try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: cur || 'USD' }).format(n); } catch (e) { return String(n); }
-  }
   function getToken() {
     var q = new URLSearchParams(location.search).get('t');
     if (q) return q;
     var m = location.pathname.match(/\/s\/([0-9a-f]{32})\/?$/i);
     return m ? m[1] : null;
   }
-  function uuid() {
-    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
-    return 'k' + Date.now().toString(36) + Math.random().toString(36).slice(2, 12);
-  }
-  function rpc(fn, body) {
-    return fetch(cfg.supabaseUrl + '/rest/v1/rpc/' + fn, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', apikey: cfg.supabaseAnonKey, Authorization: 'Bearer ' + cfg.supabaseAnonKey },
-      body: JSON.stringify(body),
-    }).then(function (r) {
-      if (!r.ok) throw new Error('http ' + r.status);
-      return r.json();
-    });
-  }
-
   // ---------- state ----------
   var token = getToken();
   var code = null;

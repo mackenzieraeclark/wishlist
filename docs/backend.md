@@ -89,5 +89,6 @@ RevenueCat (StoreKit + Play Billing) -> webhook to an edge function -> sets `pro
 - Buyer web page: `web/` (static, tested in headless Chromium). Universal links need your domain; templates are in `web/.well-known`.
 - Plus purchases: RevenueCat + `revenuecat-webhook` edge function + `apply_entitlement` (see `docs/purchases.md`).
 - Push notifications: outbox table + `send-push` edge function + Expo push (see `docs/push.md`).
+- Public profiles, report/block: `docs/profiles.md`.
 - Not built: payments, partner checkout, product feed import.
 - Sync is last-writer-wins per row, with the server authoritative on pull. A device that signs in to an account that already has data adopts the server's data. A new account uploads what is on the device.

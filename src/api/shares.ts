@@ -25,4 +25,4 @@ export async function fulfil(token: string, code: string | undefined, purchased:
   return data as { purchased: string[]; declined: string[]; alreadyTaken: string[] };
 }
 
-export const shareLink = (token: string) => `wishlist://s?t=${token}`;
+export { shareLink } from './links';

@@ -7,6 +7,7 @@ import { Button, Empty, ItemRow, Label, Screen, Small } from '../src/components/
 import { decodeShare } from '../src/lib/share';
 import { fetchShared, fulfil } from '../src/api/shares';
 import { uuid } from '../src/api/mappers';
+import { isHttpUrl } from '../src/api/links';
 import { Field } from '../src/components/ui';
 import type { SharedList } from '../src/types';
 import { money, useStore } from '../src/store';
@@ -115,7 +116,7 @@ export default function SharedListScreen() {
         return (
           <View key={b} style={{ marginBottom: space.sm }}>
             <Button variant={done ? 'ghost' : 'outline'} label={done ? `${b} ✓` : `${b} · ${rows.length} item${rows.length > 1 ? 's' : ''}`} onPress={async () => {
-              for (const r of rows) if (r.url) await WebBrowser.openBrowserAsync(r.url);
+              for (const r of rows) if (isHttpUrl(r.url)) await WebBrowser.openBrowserAsync(r.url);
               setBought((x) => [...new Set([...x, ...rows.map((r) => r.id)])]);
             }} />
           </View>

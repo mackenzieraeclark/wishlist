@@ -28,6 +28,13 @@ const mock = http.createServer((req, res) => {
       if (b.p_token === PRIV) return send(!b.p_code ? { error: 'code_required' } : b.p_code.toUpperCase() === 'ABC234' ? view(PRIV) : { error: 'bad_code' });
       return send({ error: 'not_found' });
     }
+    if (fn === 'get_public_profile') {
+      if (b.p_handle === 'nick.c') return send({ name: 'Nick <b>C</b>', handle: 'nick.c', brands: ['arcteryx', 'unknownbrand'],
+        lists: [{ id: 'l1', name: 'Christmas', kind: 'holiday', items: [
+          { id: 'p1', title: 'Wool Sweater', brand: 'J.Crew', url: 'https://jcrew.com/x', imageUrl: null, price: 168, currency: 'USD', note: 'M, navy' },
+          { id: 'p2', title: '<img src=x onerror="window.__xss=3">', brand: 'Evil', url: 'javascript:window.__xss=4', imageUrl: 'javascript:alert(1)', price: null, currency: 'USD', note: '' }] }, { id: 'l2', name: 'Empty one', kind: 'general', items: [] }] });
+      return send(null);                                   // unknown, hidden or blocked all look the same
+    }
     if (fn === 'fulfil_share') { if (failNext-- > 0) return send({ message: 'boom' }, 500); return send({ purchased: b.p_purchased, declined: b.p_declined, alreadyTaken: [] }); }
     send({}, 404);
   });
@@ -39,6 +46,7 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/cs
 const site = http.createServer((req, res) => {
   let p = new URL(req.url, 'http://x').pathname;
   if (p.startsWith('/s/')) p = '/s.html';
+  if (p.startsWith('/u/')) p = '/u.html';
   if (p === '/config.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(`window.WISHLIST_CONFIG={supabaseUrl:'${mockOrigin}',supabaseAnonKey:'anon-key',appScheme:'wishlist'}`); }
   const f = join(WEB, p === '/' ? 'index.html' : p);
   if (!existsSync(f)) { res.writeHead(404); return res.end(); }
@@ -110,4 +118,34 @@ try {
     await pg.waitForSelector('h1:text("Birthday")');
     assert.match(await pg.locator('.banner a').getAttribute('href'), new RegExp(`^wishlist://s\\?t=${T}$`));
     ok('unknown token, missing token, ?t= form, open-in-app link'); }
+
+  // 4. public profile
+  { const { pg, problems } = await page();
+    await pg.goto(`${base}/u/Nick.C`);
+    await pg.waitForSelector('h1');
+    assert.equal(await pg.locator('h1').innerText(), 'Nick <b>C</b>');       // shown literally, not parsed as HTML
+    assert.equal(await pg.locator('h1 b').count(), 0);
+    assert.deepEqual(await pg.locator('.chip').allInnerTexts(), ["Arc'teryx", 'unknownbrand']);
+    assert.match(await pg.locator('h2').nth(1).innerText(), /christmas · 2/i);
+    assert.equal(await pg.locator('.row').count(), 2);
+    assert.match(await pg.locator('.row').first().innerText(), /Wool Sweater[\s\S]*\$168\.00 · M, navy/);
+    assert.equal(await pg.locator('.row a[href^="javascript"]').count(), 0);
+    assert.equal(await pg.evaluate(() => window.__xss), undefined);
+    assert.equal(await pg.locator('.row a').count(), 1);
+    assert.match(await pg.locator('.banner a').getAttribute('href'), /^wishlist:\/\/u\/nick\.c$/);
+    assert.ok(!(await pg.content()).includes('Buy'));                         // profiles are browse-only, no purchasing
+    if (process.env.SHOT2) await pg.screenshot({ path: process.env.SHOT2, fullPage: true });
+    assert.equal(calls.at(-1).b.p_handle, 'nick.c');                          // lowercased before the request
+    assert.deepEqual(problems, []);
+    ok('profile: brands, lists, links; hostile data inert; no CSP errors'); }
+  { const { pg } = await page();
+    await pg.goto(`${base}/u/nobody`);
+    await pg.waitForSelector('text=Profile not found');
+    await pg.goto(`${base}/u/a`);                                             // too short: rejected without a request
+    const before = calls.length;
+    await pg.waitForSelector('text=isn’t valid');
+    assert.equal(calls.length, before);
+    await pg.goto(`${base}/u.html?h=%3Cscript%3E`);
+    await pg.waitForSelector('text=isn’t valid');
+    ok('profile: unknown/hidden, malformed handles never reach the server'); }
 } finally { await browser.close(); mock.close(); site.close(); }

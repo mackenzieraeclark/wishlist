@@ -1,1 +1,1 @@
-{ "applinks": { "details": [{ "appIDs": ["TEAMID.com.wishlist.app"], "components": [{ "/": "/s/*" }] }] } }
+{ "applinks": { "details": [{ "appIDs": ["TEAMID.com.wishlist.app"], "components": [{ "/": "/s/*" }, { "/": "/u/*" }] }] } }

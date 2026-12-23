@@ -1,6 +1,6 @@
 {
   "extends": "expo/tsconfig.base",
   "compilerOptions": { "strict": true, "allowImportingTsExtensions": true },
-  "exclude": ["**/*.test.ts", "node_modules", "supabase/functions"],
+  "exclude": ["**/*.test.ts", "node_modules", "supabase/functions", "scripts", "web"],
   "include": ["**/*.ts", "**/*.tsx", ".expo/types/**/*.ts", "expo-env.d.ts"]
 }

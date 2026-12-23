@@ -25,6 +25,7 @@ export default function RootLayout() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="list/[id]" options={{ title: '' }} />
         <Stack.Screen name="brand/[id]" options={{ title: '' }} />
+        <Stack.Screen name="u/[handle]" options={{ title: '' }} />
         <Stack.Screen name="s" options={{ title: 'Shared list' }} />
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />
         <Stack.Screen name="new-list" options={{ title: 'New list', presentation: 'modal' }} />

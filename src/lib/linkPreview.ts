@@ -16,13 +16,26 @@ const decode = (s: string) =>
     .replace(/&gt;/g, '>')
     .trim();
 
+// An attribute value ends at the SAME quote that opened it, so content="Men's Hoody" keeps its apostrophe,
+// and a ">" inside a quoted value does not end the tag early.
+const ATTR = `(?:"([^"]*)"|'([^']*)')`;
+const META_TAG = /<meta\b(?:[^>"']|"[^"]*"|'[^']*')*>/gi;
+
+function attrOf(tag: string, name: string): string | null {
+  const m = new RegExp(`(?:^|\\s)${name}\\s*=\\s*${ATTR}`, 'i').exec(tag);
+  return m ? (m[1] ?? m[2] ?? '') : null;
+}
+
 function metaContent(html: string, keys: string[]): string | null {
+  const tags = [...html.matchAll(META_TAG)].map((m) => m[0]);
   for (const key of keys) {
-    const k = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const a = new RegExp(`<meta[^>]+(?:property|name|itemprop)=["']${k}["'][^>]*?content=["']([^"']*)["']`, 'i').exec(html);
-    if (a?.[1]) return decode(a[1]);
-    const b = new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]*?(?:property|name|itemprop)=["']${k}["']`, 'i').exec(html);
-    if (b?.[1]) return decode(b[1]);
+    for (const tag of tags) {
+      const id = attrOf(tag, 'property') ?? attrOf(tag, 'name') ?? attrOf(tag, 'itemprop');
+      if (id && id.toLowerCase() === key.toLowerCase()) {
+        const v = attrOf(tag, 'content');
+        if (v) return decode(v);
+      }
+    }
   }
   return null;
 }

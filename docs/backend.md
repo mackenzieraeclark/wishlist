@@ -84,11 +84,12 @@ RevenueCat (StoreKit + Play Billing) -> webhook to an edge function -> sets `pro
 ## Status (built)
 - `supabase/migrations/0001_init.sql`: schema, RLS, limits, share/fulfil RPCs, account deletion. Tested in `supabase/tests`.
 - Buyers are served items with status `wanted` only. A declined item reappears for buyers when the owner relists it.
-- Implemented as Postgres functions rather than edge functions (`create_share`, `get_shared`, `fulfil_share`): same behavior, testable, fewer moving parts. The link-preview edge function is still to do.
+- Implemented as Postgres functions rather than edge functions (`create_share`, `get_shared`, `fulfil_share`): same behavior, testable, fewer moving parts. 
 - Client: `src/api/` (email-code sign-in, sync engine, share calls). Local-only mode remains when no `.env` is set.
 - Buyer web page: `web/` (static, tested in headless Chromium). Universal links need your domain; templates are in `web/.well-known`.
 - Plus purchases: RevenueCat + `revenuecat-webhook` edge function + `apply_entitlement` (see `docs/purchases.md`).
 - Push notifications: outbox table + `send-push` edge function + Expo push (see `docs/push.md`).
 - Public profiles, report/block: `docs/profiles.md`.
+- Link preview edge function + local proxy for the browser preview: `docs/link-preview.md`.
 - Not built: payments, partner checkout, product feed import.
 - Sync is last-writer-wins per row, with the server authoritative on pull. A device that signs in to an account that already has data adopts the server's data. A new account uploads what is on the device.

@@ -38,3 +38,16 @@ test('normalizeUrl', () => {
   assert.equal(normalizeUrl('arcteryx.com/shop'), 'https://arcteryx.com/shop');
   assert.equal(normalizeUrl('nonsense'), null);
 });
+
+test('apostrophes and ">" inside quoted attribute values are kept', () => {
+  const html = `<meta property="og:title" content="Men's Atom Hoody">
+    <meta content='Say "hi" > bye' property='og:description'>
+    <meta property="og:site_name" content="Arc'teryx"><meta name="twitter:title" content="x">`;
+  const p = parseProductHtml(html, 'https://a.com');
+  assert.equal(p.title, "Men's Atom Hoody");
+  assert.equal(p.brand, "Arc'teryx");
+});
+test('meta lookup ignores other tags and unrelated attributes', () => {
+  const p = parseProductHtml('<meta property="og:image:alt" content="nope"><meta property="og:image" content="/a.jpg"><link rel="image_src" href="/z.jpg">', 'https://s.com/p');
+  assert.equal(p.imageUrl, 'https://s.com/a.jpg');
+});

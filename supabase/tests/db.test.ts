@@ -11,6 +11,7 @@ await db.exec(readFileSync(new URL('../migrations/0002_social_profile.sql', impo
 await db.exec(readFileSync(new URL('../migrations/0003_entitlements.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0004_push.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0005_public_profiles.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0006_preview_quota.sql', import.meta.url), 'utf8'));
 
 const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -309,4 +310,15 @@ test('item links must be http(s)', async () => {
   await fails(as('dan', `insert into items(list_id,title,url) values ($1,'x','javascript:alert(1)')`, [l]), /items_url_http|check/);
   await fails(as('dan', `insert into items(list_id,title,image_url) values ($1,'x','file:///etc/passwd')`, [l]), /items_image_http|check/);
   await as('dan', `insert into items(list_id,title,url,image_url) values ($1,'ok','https://a.com/p','http://a.com/i.jpg')`, [l]);
+});
+
+test('link preview quota: per user, per hour, service role only', async () => {
+  const asRole = (role: string, sql: string, params: any[] = []) => db.transaction(async (tx) => { await tx.exec(`set local role ${role}`); return (await tx.query<any>(sql, params)).rows; });
+  await assert.rejects(asRole('authenticated', 'select consume_preview_quota($1, 3)', [U.dan]), /permission denied/);
+  await assert.rejects(asRole('anon', 'select consume_preview_quota($1, 3)', [U.dan]), /permission denied/);
+  const hit = async (u: string) => (await asRole('service_role', 'select consume_preview_quota($1, 3) ok', [u]))[0].ok;
+  assert.deepEqual([await hit(U.dan), await hit(U.dan), await hit(U.dan), await hit(U.dan)], [true, true, true, false]);
+  assert.equal(await hit(U.eve), true);                                                   // other users unaffected
+  await db.query(`update link_preview_hits set at = now() - interval '2 hours' where user_id = $1`, [U.dan]);
+  assert.equal(await hit(U.dan), true);                                                   // window slides
 });

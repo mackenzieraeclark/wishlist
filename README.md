@@ -14,7 +14,7 @@ npm run typecheck
 ```bash
 npm run web      # opens http://localhost:8081, best viewed in a phone-sized window (devtools -> device toolbar)
 ```
-Runs the same app on react-native-web. Everything local works (lists, brands, archive, add by link, purchaser preview). Differences from a phone: dialogs are in-page, "share" uses the browser share sheet or copies to the clipboard, and push, Apple sign-in and purchases are unavailable. "Add by link" fetches pages from the browser, so many shops will be blocked by CORS there; on a phone it works.
+Runs the same app on react-native-web, plus a small local helper (`scripts/preview-proxy.ts`) that fetches product pages for "Add by link", because browsers block pages from reading other sites. Everything local works: lists, brands, archive, add by link, purchaser preview. Differences from a phone: dialogs are in-page, "share" uses the browser share sheet or copies to the clipboard, and push, Apple sign-in and purchases are unavailable. The helper only listens on 127.0.0.1, only answers the local preview page, and refuses private addresses.
 
 ## Ship
 ```bash

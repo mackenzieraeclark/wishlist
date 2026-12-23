@@ -3,7 +3,8 @@ import { Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import * as Clipboard from 'expo-clipboard';
 import { Button, Chip, Field, Label, Screen, Small, Thumb } from '../src/components/ui';
-import { fetchLinkPreview, hostBrand, parsePrice } from '../src/lib/linkPreview';
+import { hostBrand, parsePrice } from '../src/lib/linkPreview';
+import { getPreview } from '../src/api/preview';
 import { brandByName, BRANDS } from '../src/lib/catalog';
 import { useStore } from '../src/store';
 import { c, type } from '../src/theme';
@@ -28,7 +29,7 @@ export default function AddItem() {
     setBusy(true);
     setMsg(null);
     try {
-      const p = await fetchLinkPreview(raw);
+      const p = await getPreview(raw);
       setUrl(p.url);
       setTitle(p.title ?? '');
       setImage(p.imageUrl);

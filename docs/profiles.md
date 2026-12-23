@@ -17,7 +17,8 @@ Reports land in `public.reports` (service role only). **You need a moderation ro
 ```sql
 select r.created_at, r.reason, t.handle as reported, t.name from reports r join profiles t on t.id = r.target order by r.created_at desc;
 ```
-To take a profile down: `update profiles set profile_public = false where handle = '...';` (the user can't flip it back on while you also revoke their `update (profile_public)`... simplest is to delete the account: `delete from auth.users where id = ...`). Reports are capped at 20 per user per day.
+To take a profile down today, delete the account (`delete from auth.users where id = '...';`). Setting `profile_public = false` is not a real takedown, because the owner can switch it back on. A `suspended` flag that `get_public_profile` respects is the natural next step if you want softer enforcement.
+Reports are capped at 20 per user per day.
 Also required for the store listing: a working support contact and a published privacy policy and terms that prohibit abuse.
 
 ## Links

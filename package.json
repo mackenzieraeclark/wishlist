@@ -13,7 +13,9 @@
     "gen:web-brands": "node --experimental-strip-types scripts/gen-web-brands.ts",
     "web": "node scripts/dev-web.mjs",
     "gen:shared": "node --experimental-strip-types scripts/gen-shared.ts",
-    "preview-proxy": "node --experimental-strip-types --no-warnings scripts/preview-proxy.ts"
+    "preview-proxy": "node --experimental-strip-types --no-warnings scripts/preview-proxy.ts",
+    "check:release": "node scripts/check-release.mjs",
+    "gen:assets": "node scripts/gen-assets.mjs"
   },
   "dependencies": {
     "@expo/metro-runtime": "^58.0.19",
@@ -31,7 +33,9 @@
     "expo-linking": "^58.0.17",
     "expo-notifications": "^58.1.12",
     "expo-router": "^58.1.1",
+    "expo-splash-screen": "^58.0.16",
     "expo-status-bar": "^58.0.6",
+    "expo-system-ui": "^58.0.7",
     "expo-web-browser": "^58.1.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

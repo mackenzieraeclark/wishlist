@@ -41,3 +41,6 @@ Supabase schema, RLS and share/fulfil functions are in `supabase/` (setup: `supa
 3. **Live product feeds.** Feed/brand products are placeholder samples in `src/lib/catalog.ts`.
 4. **Payments for Plus** are wired (RevenueCat + webhook); setup in `docs/purchases.md`. Needs your store products and keys.
 5. Universal links (needs a domain). Public profiles are built (`docs/profiles.md`, `docs/moderation.md`), and reports are worked through the `/mod` page, so someone must check it daily before launch. Push alerts are built; setup in `docs/push.md`.
+
+## Store submission
+See `docs/store/checklist.md` (what's done, known gaps, accounts to set up). `npm run check:release` lists every placeholder still to fill in. Listing text, privacy-form answers and App Review notes are in `docs/store/`.

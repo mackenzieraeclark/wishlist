@@ -36,3 +36,4 @@ input[type=text]{width:100%;border:1px solid var(--line);border-radius:14px;padd
 input[type=email]{width:100%;border:1px solid var(--line);border-radius:14px;padding:12px 14px;font-size:16px;margin:8px 0 12px}
 .modcard input.note{text-transform:none}
 input[type=text][inputmode=numeric]{letter-spacing:4px}
+.legal main{max-width:680px;line-height:1.6}.legal h2{margin-top:32px}.legal ul{padding-left:20px}.legal p,.legal li{margin:10px 0}

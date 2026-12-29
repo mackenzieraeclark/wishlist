@@ -39,6 +39,11 @@ export const verifyCode = async (email: string, token: string) => {
   const { error } = await supabase!.auth.verifyOtp({ email: email.trim(), token: token.trim(), type: 'email' });
   if (error) throw error;
 };
+// For App Review and staff: an account created in the Supabase dashboard with a password. Never creates accounts.
+export const signInWithPassword = async (email: string, password: string) => {
+  const { error } = await supabase!.auth.signInWithPassword({ email: email.trim(), password });
+  if (error) throw new Error('That email and password did not match.');
+};
 export const signOut = async () => {
   await unregisterToken(); // the next person on this phone must not receive this account's pushes
   return supabase!.auth.signOut();

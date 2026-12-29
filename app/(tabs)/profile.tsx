@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Text, View, Pressable } from 'react-native';
+import { Linking, Text, View, Pressable } from 'react-native';
 import { Alert } from '../../src/lib/alert';
 import { router } from 'expo-router';
 import { Button, Chip, Field, Label, Screen, Small, Title } from '../../src/components/ui';
@@ -10,6 +10,10 @@ import { deleteAccount, signOut, useSession } from '../../src/api/session';
 import { disablePush, enablePush, isPushEnabled } from '../../src/api/push';
 import { HandleHint, PeopleSection } from '../../src/components/PeopleSection';
 import { space, type } from '../../src/theme';
+
+const SUPPORT = process.env.EXPO_PUBLIC_SUPPORT_EMAIL || '';
+const TERMS = process.env.EXPO_PUBLIC_TERMS_URL || '';
+const PRIVACY = process.env.EXPO_PUBLIC_PRIVACY_URL || '';
 
 export default function Profile() {
   const { profile, updateProfile, brands, lists } = useStore();
@@ -73,6 +77,14 @@ export default function Profile() {
 
       <Label>Plan</Label>
       <Button variant="outline" label={profile.isPremium ? 'Plus active' : 'Upgrade to Plus'} onPress={() => router.push('/paywall')} />
+      {(SUPPORT || TERMS || PRIVACY) ? (
+        <>
+          <Label>Help</Label>
+          {SUPPORT ? <Button variant="ghost" label="Contact support" onPress={() => Linking.openURL(`mailto:${SUPPORT}?subject=WishList%20support`)} /> : null}
+          {TERMS ? <Button variant="ghost" label="Terms of Use" onPress={() => Linking.openURL(TERMS)} /> : null}
+          {PRIVACY ? <Button variant="ghost" label="Privacy Policy" onPress={() => Linking.openURL(PRIVACY)} /> : null}
+        </>
+      ) : null}
       {session && (
         <>
           <Label>Notifications</Label>

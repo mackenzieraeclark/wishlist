@@ -3,12 +3,14 @@ import { View } from 'react-native';
 import * as AppleAuth from 'expo-apple-authentication';
 import { router } from 'expo-router';
 import { Button, Field, Screen, Small, Title } from '../src/components/ui';
-import { appleAvailable, sendCode, signInWithApple, signInWithGoogle, verifyCode } from '../src/api/session';
+import { appleAvailable, sendCode, signInWithApple, signInWithGoogle, signInWithPassword, verifyCode } from '../src/api/session';
 
 export default function SignIn() {
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
+  const [usePw, setUsePw] = useState(false);
+  const [pw, setPw] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [apple, setApple] = useState(false);
@@ -39,7 +41,13 @@ export default function SignIn() {
           <Button variant="outline" label="Continue with Google" disabled={busy} onPress={() => run(async () => { if (await signInWithGoogle()) router.back(); })} style={{ marginBottom: 20 }} />
           <Small style={{ textAlign: 'center', marginBottom: 12 }}>or use email</Small>
           <Field label="Email" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" autoFocus />
-          <Button label="Send code" loading={busy} disabled={!/.+@.+\..+/.test(email)} onPress={() => run(async () => { await sendCode(email); setSent(true); })} />
+          {usePw && <Field label="Password" value={pw} onChangeText={setPw} secureTextEntry autoCapitalize="none" autoComplete="current-password" />}
+          {usePw ? (
+            <Button label="Sign in" loading={busy} disabled={!/.+@.+\..+/.test(email) || !pw} onPress={() => run(async () => { await signInWithPassword(email, pw); router.back(); })} />
+          ) : (
+            <Button label="Send code" loading={busy} disabled={!/.+@.+\..+/.test(email)} onPress={() => run(async () => { await sendCode(email); setSent(true); })} />
+          )}
+          <Button variant="ghost" label={usePw ? 'Email me a code instead' : 'I have a password'} onPress={() => { setUsePw(!usePw); setPw(''); setErr(null); }} />
         </>
       ) : (
         <>

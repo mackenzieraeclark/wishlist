@@ -54,7 +54,7 @@ export default function Profile() {
 
       <Label>Brands I like</Label>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>
-        {brands.length === 0 ? <Small>Connect brands to show them here.</Small> : brands.map((b) => <Chip key={b} label={brandById(b)?.name ?? b} selected onPress={() => router.push(`/brand/${b}`)} />)}
+        {brands.length === 0 ? <Small>Follow brands to show them here.</Small> : brands.map((b) => <Chip key={b} label={brandById(b)?.name ?? b} selected onPress={() => router.push(`/brand/${b}`)} />)}
       </View>
 
       <Label>Public lists</Label>

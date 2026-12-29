@@ -15,7 +15,7 @@ Copy these into App Store Connect and Play Console. Character limits are the sto
 **Description**
 > Keep running lists for birthdays, holidays, weddings, baby showers and more, and share them with the people who love you.
 >
-> Save products from any brand. Connect your favorite brands and see what's new from them in your feed. Found something at a shop we don't list? Paste the link and WishList grabs the photo and price.
+> Save products from any brand. Follow your favorite brands and see what's new from them in your feed. Found something at a shop we don't list? Paste the link and WishList grabs the photo and price.
 >
 > Send one link. The person buying opens it with or without the app, sees what you want and where it ships, and checks out brand by brand on each retailer's own website. Your shipping details are entered once. They can remove anything they won't buy, and you see what's been bought.
 >

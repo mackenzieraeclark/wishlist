@@ -16,7 +16,7 @@ interface State {
   profile: Profile;
   lists: WishList[];
   items: Item[];
-  brands: string[]; // connected brand ids
+  brands: string[]; // followed brand ids
   inbox: SharedList[]; // lists other people sent to me to buy
 
   reset: () => void;

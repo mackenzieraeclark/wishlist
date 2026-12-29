@@ -19,10 +19,10 @@ export default function Feed() {
     <Screen>
       <Title>Feed</Title>
       {brands.length === 0 ? (
-        <Empty title="Connect your favorite brands" body="Your feed is built from the brands you follow." action={<Button label="Browse brands" onPress={() => router.push('/brands')} />} />
+        <Empty title="Follow your favorite brands" body="Your feed is built from the brands you follow." action={<Button label="Browse brands" onPress={() => router.push('/brands')} />} />
       ) : (
         <>
-          <Text style={[type.small, { marginBottom: space.md }]}>Sample products. Live brand feeds are not connected yet.</Text>
+          <Text style={[type.small, { marginBottom: space.md }]}>Sample products. Live brand feeds are coming.</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             {products.map((p) => {
               const b = brandById(p.brandId)!;

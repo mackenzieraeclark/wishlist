@@ -26,7 +26,7 @@ You still need: app icon + splash (`assets/`, referenced in `app.json`), Apple/G
 
 ## What works today (all on-device, no backend)
 - Lists: 3 active on Free, unlimited on Plus. Archive lists and items (unlimited). Restore to any list.
-- Brands: search, connect, feed built from connected brands, brand pages, "Brands I like" on profile.
+- Brands: search, follow, feed built from followed brands, brand pages, "Brands I like" on profile.
 - Add by link: paste a URL, the app fetches the page and reads photo, title and price (JSON-LD, Open Graph, product meta). Falls back to manual entry.
 - Send a list: shipping info entered once; purchaser view shows ship-to, remove items, total, per-brand checkout, copy address.
 - Results: purchased shown above, "Not purchased" below with Relist / Archive.

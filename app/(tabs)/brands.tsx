@@ -8,7 +8,7 @@ import { c, space, type } from '../../src/theme';
 
 export default function Brands() {
   const [q, setQ] = useState('');
-  const connected = useStore((s) => s.brands);
+  const followed = useStore((s) => s.brands);
   const toggle = useStore((s) => s.toggleBrand);
   const results = searchBrands(q);
   return (
@@ -23,7 +23,7 @@ export default function Brands() {
         </View>
       ) : (
         results.map((b) => {
-          const on = connected.includes(b.id);
+          const on = followed.includes(b.id);
           return (
             <Pressable key={b.id} onPress={() => router.push(`/brand/${b.id}`)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderBottomWidth: 0.5, borderBottomColor: c.line }}>
               <Monogram name={b.name} />
@@ -31,12 +31,12 @@ export default function Brands() {
                 <Text style={[type.body, { fontWeight: '600' }]}>{b.name}</Text>
                 <Text style={type.small}>{b.category}</Text>
               </View>
-              <Chip label={on ? 'Connected' : 'Connect'} selected={on} onPress={() => toggle(b.id)} />
+              <Chip label={on ? 'Following' : 'Follow'} selected={on} onPress={() => toggle(b.id)} />
             </Pressable>
           );
         })
       )}
-      <Text style={[type.small, { marginTop: space.lg }]}>{BRANDS.length} brands · {connected.length} connected</Text>
+      <Text style={[type.small, { marginTop: space.lg }]}>{BRANDS.length} brands · {followed.length} following</Text>
     </Screen>
   );
 }

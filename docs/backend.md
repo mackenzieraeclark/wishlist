@@ -14,7 +14,7 @@ Why: one managed service gives auth (Apple, Google, email), a relational model t
 profiles        id (= auth.users.id), name, handle UNIQUE, avatar_url, is_plus bool
 addresses       id, owner_id -> profiles, name, line1, line2, city, region, postal, country, phone
                 (RLS: owner only. Never joined into public queries.)
-brand_follows   user_id, brand_id            -- "connected" brands, shown on public profile
+brand_follows   user_id, brand_id            -- followed brands, shown on public profile
 brands          id, name, domain, category, logo_url, feed_source
 lists           id, owner_id, name, kind, visibility ('public'|'private'),
                 access_code (null if public), archived bool, created_at

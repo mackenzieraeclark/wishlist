@@ -14,6 +14,7 @@ await db.exec(readFileSync(new URL('../migrations/0005_public_profiles.sql', imp
 await db.exec(readFileSync(new URL('../migrations/0006_preview_quota.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0007_moderation.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0008_apple_tokens.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0009_social.sql', import.meta.url), 'utf8'));
 
 const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -399,4 +400,221 @@ test('apple tokens: invisible to every client, writable by the server, gone with
   }
   await db.query('delete from auth.users where id = $1', [victim]);
   assert.equal((await db.query<any>('select count(*)::int n from apple_tokens')).rows[0].n, 0);
+});
+
+// ---------------- friends & family, photos, groups ----------------
+let seq = 0;
+async function mkUser(name: string, handle: string | null = name + '.x') {
+  const id = `88888888-8888-8888-8888-${String(++seq).padStart(12, '0')}`;
+  U[name] = id;
+  await db.query('insert into auth.users(id) values ($1)', [id]);
+  await as(name, `update profiles set name = $1, handle = $2 where id = auth.uid()`, [name[0].toUpperCase() + name.slice(1), handle]);
+  return id;
+}
+const rpcAs = async (who: Who, fn: string, ...args: any[]) => (await as(who, `select ${fn}(${args.map((_, i) => '$' + (i + 1)).join(',')}) r`, args))[0].r;
+const jpeg = (n = 300) => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(n, 7)]).toString('base64');
+
+test('connections: request, accept, auto-accept the reverse, decline, and block ends it', async () => {
+  await mkUser('ana'); await mkUser('ben'); await mkUser('cal'); await mkUser('dee');
+  const noHandle = await mkUser('zed', null);
+  void noHandle;
+  await fails(rpcAs('zed', 'request_connection', 'ana.x'), /set a handle first/);
+  assert.equal(await rpcAs('ana', 'request_connection', '@Ben.X'), 'sent');
+  assert.equal(await rpcAs('ana', 'request_connection', 'ben.x'), 'sent');                    // asking twice is harmless
+  await fails(rpcAs('ana', 'request_connection', 'nobody.x'), /no such user/);
+  await fails(rpcAs('ana', 'request_connection', 'ana.x'), /no such user/);
+  let ben = await rpcAs('ben', 'my_connections'), ana = await rpcAs('ana', 'my_connections');
+  assert.deepEqual([ben.incoming.map((x: any) => x.handle), ana.outgoing.map((x: any) => x.handle), ana.friends.length], [['ana.x'], ['ben.x'], 0]);
+  await fails(as('ana', 'select * from connections'), /permission denied/);
+  await fails(rpcAs('ana', 'respond_connection', U.ben, true), /no such request/);            // only the person asked can accept
+  await as('ben', 'select respond_connection($1, true)', [U.ana]);
+  ben = await rpcAs('ben', 'my_connections'); ana = await rpcAs('ana', 'my_connections');
+  assert.deepEqual([ben.friends.map((x: any) => x.handle), ana.friends.map((x: any) => x.handle)], [['ana.x'], ['ben.x']]);
+  assert.equal(await rpcAs('cal', 'request_connection', 'ben.x'), 'sent');
+  assert.equal(await rpcAs('ben', 'request_connection', 'cal.x'), 'connected');               // they already asked: asking back accepts
+  assert.equal(await rpcAs('dee', 'request_connection', 'ana.x'), 'sent');
+  await as('ana', 'select respond_connection($1, false)', [U.dee]);
+  assert.equal((await rpcAs('dee', 'my_connections')).outgoing.length, 0);
+  await as('ana', `select block_user('ben.x')`);                                              // blocking ends the connection
+  assert.equal((await rpcAs('ana', 'my_connections')).friends.length, 0);
+  await fails(rpcAs('ana', 'request_connection', 'ben.x'), /no such user/);
+  await fails(rpcAs('ben', 'request_connection', 'ana.x'), /no such user/);                   // blocked reads the same as unknown
+  await as('ana', `select unblock_user('ben.x')`);
+  assert.equal(await rpcAs('ana', 'request_connection', 'cal.x'), 'sent');
+  await as('cal', 'select respond_connection($1, true)', [U.ana]);
+});
+
+test('profile photos: private by default, visible to friends, public only if the owner opts in, hidden when suspended', async () => {
+  const photo = async (who: Who, ...ids: string[]) => (await as(who, 'select * from get_avatars($1::uuid[])', [ids])).length;
+  await fails(rpcAs('ana', 'set_avatar', 'not base64 !!'), /valid photo|JPEG/);
+  await fails(rpcAs('ana', 'set_avatar', Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47]), Buffer.alloc(300)]).toString('base64')), /JPEG/);
+  await fails(rpcAs('ana', 'set_avatar', 'A'.repeat(180000)), /too large/);
+  await fails(rpcAs('ana', 'set_avatar', jpeg(130000)), /too large|check/);
+  await as('ana', 'select set_avatar($1)', [jpeg()]);
+  assert.equal(await photo('ana', U.ana), 1);                                                  // yours
+  assert.equal(await photo('cal', U.ana), 1);                                                  // a friend
+  assert.equal(await photo('dee', U.ana), 0);                                                  // a stranger
+  assert.equal(await photo('anon', U.ana), 0);
+  assert.equal((await as('cal', 'select * from get_avatars($1::uuid[])', [[U.ana]]))[0].uri.startsWith('data:image/jpeg;base64,'), true);
+  assert.equal((await prof('anon', 'ana.x')).avatar, null);                                    // not on the public profile by default
+  await as('ana', 'update profiles set avatar_public = true where id = auth.uid()');
+  assert.equal(await photo('anon', U.ana), 1);
+  assert.ok((await prof('anon', 'ana.x')).avatar);
+  await as('ana', 'update profiles set profile_public = false where id = auth.uid()');         // hiding the profile hides the photo too
+  assert.equal(await photo('anon', U.ana), 0);
+  assert.equal(await photo('cal', U.ana), 1);
+  await as('ana', 'update profiles set profile_public = true where id = auth.uid()');
+  assert.equal((await rpcAs('ana', 'my_profile')).has_avatar, true);
+  await fails(rpcAs('cal', 'mod_avatar', U.ana), /not a moderator/);
+  assert.ok((await rpcAs('modx', 'mod_avatar', U.ana)).startsWith('data:image/jpeg'));
+  await as('modx', `select mod_set_suspended($1, true, 'test')`, [U.ana]);
+  assert.equal(await photo('cal', U.ana), 0);                                                  // suspended: nobody sees it...
+  assert.equal(await photo('ana', U.ana), 1);                                                  // ...except the owner
+  await as('modx', `select mod_set_suspended($1, false)`, [U.ana]);
+  await as('modx', `select mod_remove_avatar($1, 'not allowed')`, [U.ana]);
+  assert.equal(await photo('ana', U.ana), 0);
+  assert.equal((await rpcAs('ana', 'my_profile')).avatar_public, false);                       // and the opt-in is reset
+  await as('ana', 'select set_avatar($1)', [jpeg()]); await as('ana', 'select clear_avatar()');
+  assert.equal(await photo('ana', U.ana), 0);
+});
+
+const gget = (who: Who, id: string) => rpcAs(who, 'get_group', id);
+const newGroup = (who: Who, kind: string, name = 'G') => rpcAs(who, 'create_group', name, kind) as Promise<string>;
+const invite = (who: Who, g: string) => rpcAs(who, 'create_group_invite', g) as Promise<string>;
+const addItem = (who: Who, g: string, title: string, price: number | null = null, forUser: string | null = null) =>
+  as(who, `select add_group_item($1,$2,'Shop','https://a.com/x',null,$3,'USD','',$4) r`, [g, title, price, forUser]).then((r) => r[0].r as string);
+
+test('groups: only members can see or change anything; invites preview without leaking', async () => {
+  for (const n of ['org', 'mia', 'noa', 'out']) await mkUser(n);
+  const g = await newGroup('org', 'family', 'The Lees');
+  const t = await invite('org', g);
+  const pre = (await as('anon', 'select preview_group_invite($1) p', [t]))[0].p;
+  assert.deepEqual(pre, { groupName: 'The Lees', kind: 'family', ownerName: 'Org', memberCount: 1, full: false });
+  assert.equal((await as('anon', 'select preview_group_invite($1) p', ['nope']))[0].p, null);
+  await fails(as('anon', 'select join_group($1)', [t]), /permission denied/);
+  await fails(rpcAs('out', 'join_group', 'nope'), /not valid/);
+  await fails(gget('out', g), /no such group/);
+  await fails(as('out', 'select * from groups'), /permission denied/);
+  await fails(as('out', 'select * from group_items'), /permission denied/);
+  await fails(addItem('out', g, 'x'), /no such group/);
+  await fails(rpcAs('mia', 'create_group_invite', g), /no such group/);                       // not even a member yet
+  await as('mia', 'select join_group($1)', [t]); await as('noa', 'select join_group($1)', [t]);
+  await as('mia', 'select join_group($1)', [t]);                                              // joining twice is harmless
+  assert.equal((await gget('mia', g)).members.length, 3);
+  await fails(rpcAs('mia', 'create_group_invite', g), /only the organiser/);
+  await as('org', 'select revoke_group_invites($1)', [g]);
+  await fails(rpcAs('out', 'join_group', t), /not valid/);
+  assert.equal((await rpcAs('mia', 'my_groups')).length, 1);
+  assert.equal((await rpcAs('out', 'my_groups')).length, 0);
+});
+
+test('family list: each person adds their own wishes; the person a gift is for never learns it was bought', async () => {
+  const g = (await rpcAs('org', 'my_groups'))[0].id;
+  const lego = await addItem('mia', g, 'Lego', 40);
+  const book = await addItem('org', g, 'Book', 15, U.noa);                                    // the organiser (a parent) may add for others
+  await fails(addItem('mia', g, 'Sneaked', 5, U.noa), /only add your own/);
+  await as('noa', 'select set_group_item_bought($1, true, 12)', [lego]);
+  const seen = (who: Who) => gget(who, g).then((x) => x.items.find((i: any) => i.id === lego));
+  assert.deepEqual([(await seen('mia')).status, (await seen('mia')).purchasedBy, (await seen('mia')).paid], ['wanted', null, null]);   // mia is blind to it
+  assert.deepEqual([(await seen('org')).status, (await seen('org')).purchasedBy, (await seen('org')).paid], ['purchased', U.noa, 12]);
+  await fails(rpcAs('mia', 'set_group_item_bought', lego, true), /own wish/);
+  await fails(as('org', 'select set_group_item_bought($1, true)', [lego]), /already bought/);
+  await fails(as('org', 'select set_group_item_bought($1, false)', [book]).then(() => as('mia', 'select set_group_item_bought($1, true)', [book])).then(() => as('noa', 'select set_group_item_bought($1, true)', [book])), /own wish/);
+  await as('noa', 'select set_group_item_bought($1, false)', [lego]);                         // the buyer can undo
+  assert.equal((await gget('org', g)).items.find((i: any) => i.id === lego).status, 'wanted');
+  await fails(as('mia', 'select remove_group_item($1)', [book]), /not allowed/);              // not yours, not the organiser's
+  await as('mia', 'select remove_group_item($1)', [lego]);
+  assert.equal((await gget('org', g)).items.length, 1);
+});
+
+test('roommates: shared list with an even cost split', async () => {
+  const g = await newGroup('org', 'shared', 'Flat 4');
+  const t = await invite('org', g);
+  await as('mia', 'select join_group($1)', [t]); await as('noa', 'select join_group($1)', [t]);
+  const soap = await addItem('mia', g, 'Soap', 12), wifi = await addItem('noa', g, 'Router', 78), lamp = await addItem('org', g, 'Lamp', 30);
+  await as('mia', 'select set_group_item_bought($1, true, 30)', [soap]);                       // paid more than the shelf price: use what was paid
+  await as('noa', 'select set_group_item_bought($1, true, 60)', [wifi]);
+  const v = await gget('org', g);
+  assert.equal(v.items.find((i: any) => i.id === lamp).wishFor, null);
+  assert.deepEqual([v.split.total, v.split.perPerson], [90, 30]);
+  const net = Object.fromEntries(v.split.balances.map((b: any) => [b.userId, b.net]));
+  assert.deepEqual([net[U.org], net[U.mia], net[U.noa]], [-30, 0, 30]);                       // org owes 30; noa is owed 30
+  assert.equal((await gget('mia', g)).items.find((i: any) => i.id === wifi).status, 'purchased'); // everyone sees purchases here
+  assert.equal((await gget('mia', g)).split.total, 90);
+  assert.equal((await gget('org', g)).hidePurchases, false);
+  await as('org', 'select update_group($1, $2, null, null, true)', [g, 'Flat 4 (done)']);
+  await fails(addItem('mia', g, 'More'), /archived/);
+});
+
+test('shower / registry: only the organiser adds, guests buy, no duplicates', async () => {
+  const g = await newGroup('org', 'registry', 'Shower');
+  const t = await invite('org', g);
+  await as('mia', 'select join_group($1)', [t]); await as('noa', 'select join_group($1)', [t]);
+  await fails(addItem('mia', g, 'Guest wish'), /only the organiser/);
+  const pan = await addItem('org', g, 'Pan', 80);
+  await as('mia', 'select set_group_item_bought($1, true)', [pan]);
+  await fails(as('noa', 'select set_group_item_bought($1, true)', [pan]), /already bought/);
+  assert.equal((await gget('noa', g)).items[0].purchasedBy, U.mia);
+  assert.equal((await gget('org', g)).items[0].status, 'purchased');                           // the organiser sees what was bought
+  assert.equal((await gget('mia', g)).items[0].paid, 80);                                      // paid defaults to the price
+});
+
+test('secret santa: a valid draw, and everyone only sees their own person', async () => {
+  const g = await newGroup('org', 'secret_santa', 'Office');
+  const t = await invite('org', g);
+  await fails(rpcAs('org', 'draw_secret_santa', g), /at least 3/);
+  await as('mia', 'select join_group($1)', [t]);
+  await as('noa', 'select join_group($1)', [t]);
+  const own: Record<string, string> = {};
+  for (const w of ['org', 'mia', 'noa']) own[w] = await addItem(w, g, `${w} wish`, 20);
+  assert.equal((await gget('mia', g)).items.length, 1);                                        // before the draw: only your own
+  await fails(rpcAs('mia', 'draw_secret_santa', g), /only the organiser/);
+  await as('org', 'select draw_secret_santa($1)', [g]);
+  const gifts = Object.fromEntries(await Promise.all(['org', 'mia', 'noa'].map(async (w) => [w, (await gget(w, g)).santa.giftee.id])));
+  assert.deepEqual(new Set(Object.values(gifts)), new Set([U.org, U.mia, U.noa]));            // each person is drawn exactly once
+  for (const w of ['org', 'mia', 'noa']) assert.notEqual(gifts[w], U[w]);                       // nobody draws themselves
+  const mia = await gget('mia', g);
+  assert.deepEqual(mia.items.map((i: any) => i.wishFor).sort(), [U.mia, gifts.mia].sort());   // my wish + my person's wish, nobody else's
+  const third = ['org', 'mia', 'noa'].find((w) => U[w] !== U.mia && U[w] !== gifts.mia)!;
+  await fails(as('mia', 'select set_group_item_bought($1, true)', [own[third]]), /not your person/);
+  const myPerson = ['org', 'mia', 'noa'].find((w) => U[w] === gifts.mia)!;
+  await as('mia', 'select set_group_item_bought($1, true)', [own[myPerson]]);
+  assert.equal((await gget(myPerson, g)).items.find((i: any) => i.wishFor === U[myPerson]).status, 'wanted');   // the receiver is not told
+  assert.equal((await gget('mia', g)).items.find((i: any) => i.wishFor === gifts.mia).status, 'purchased');
+  await mkUser('late');
+  await fails(rpcAs('late', 'join_group', t), /already happened/);
+  await as('noa', 'select leave_group($1)', [g]);                                              // someone leaves: the draw is void
+  assert.deepEqual([(await gget('mia', g)).santa.drawn, (await gget('mia', g)).santa.giftee], [false, null]);
+  await as('org', 'select add_group_member($1, $2)', [g, U.noa]).catch(() => {});
+  assert.equal((await db.query<any>('select count(*)::int n from group_assignments where group_id = $1', [g])).rows[0].n, 0);
+});
+
+test('groups: blocks, connections, size cap, leaving and deleting', async () => {
+  const g = await newGroup('org', 'family', 'Cap');
+  const t = await invite('org', g);
+  await as('mia', 'select join_group($1)', [t]);
+  await as('out', `select block_user('mia.x')`);
+  await fails(rpcAs('out', 'join_group', t), /cannot join/);                                   // can't join a group with someone you blocked
+  await as('out', `select unblock_user('mia.x')`);
+  await fails(rpcAs('org', 'add_group_member', g, U.out), /connected/);                         // direct adds need a connection
+  await as('out', `select request_connection('org.x')`); await as('org', 'select respond_connection($1, true)', [U.out]);
+  await as('org', 'select add_group_member($1, $2)', [g, U.out]);
+  assert.equal((await gget('out', g)).members.length, 3);
+  await fails(rpcAs('org', 'leave_group', g), /organiser cannot leave/);
+  const wish = await addItem('out', g, 'Mine');
+  await as('out', 'select leave_group($1)', [g]);
+  assert.equal((await db.query<any>('select count(*)::int n from group_items where id = $1', [wish])).rows[0].n, 0);   // wishes leave with their owner
+  // size cap: fill to 30
+  const fill = [];
+  for (let k = 0; k < 28; k++) { const id = `77777777-7777-7777-7777-${String(k).padStart(12, '0')}`; fill.push(id); await db.query('insert into auth.users(id) values ($1)', [id]); }
+  for (const id of fill) await db.query(`insert into group_members(group_id, user_id) values ($1, $2)`, [g, id]);
+  assert.equal((await gget('org', g)).members.length, 30);
+  await fails(rpcAs('out', 'join_group', t), /full/);
+  await fails(rpcAs('mia', 'delete_group', g), /only the organiser/);
+  await as('org', 'select delete_group($1)', [g]);
+  assert.equal((await db.query<any>('select count(*)::int n from group_members where group_id = $1', [g])).rows[0].n, 0);
+  // deleting an account removes what it owns
+  const g2 = await newGroup('mia', 'shared'); await addItem('mia', g2, 'x');
+  await db.query('delete from auth.users where id = $1', [U.mia]);
+  assert.equal((await db.query<any>('select count(*)::int n from groups where id = $1', [g2])).rows[0].n, 0);
 });

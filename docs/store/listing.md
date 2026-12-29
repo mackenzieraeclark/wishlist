@@ -41,6 +41,13 @@ Copy these into App Store Connect and Play Console. Character limits are the sto
 - **Target audience:** 13 and over. Do not select "children".
 - **Ads:** none.
 
-## Artwork you still need (I have not made these)
-- iPhone screenshots, 6.9" display (1320 × 2868): lists, a list, add by link, the buyer page, profile
-- Google Play: 2 to 8 phone screenshots, a 1024 × 500 feature graphic, and the 512 × 512 icon (export from `assets/icon.png`)
+## Artwork (generated, in `store/`)
+- `store/ios/1…5-*.png`: iPhone 6.9" screenshots, 1320 × 2868. Upload these to the 6.9" slot; App Store Connect scales them for smaller iPhones.
+- `store/android/1…5-*.png`: Play phone screenshots, 1080 × 2160.
+- `store/feature-graphic.png`: Play feature graphic, 1024 × 500. The Play icon (512 × 512) is `assets/icon.png` resized.
+- Regenerate with `scripts/gen-store-screenshots.mjs` (instructions at the top of the file). Edit the headlines or demo data there.
+
+**Be aware before you submit:**
+- These are the real app rendered in a desktop browser with demo data and framed with a headline. Fonts differ slightly from a real iPhone, and the pictures on the items are abstract grey placeholders, not product photos. Apple requires screenshots to show the real app; framed renders are normally accepted, but screenshots taken in the Xcode Simulator from a real build are the safest, and real product photos look better.
+- They show retailer names (Patagonia, LEGO and so on) as example list items. That is how the app is used, but if a reviewer questions it, switch to made-up brand names.
+- There is no iPad set because the app is iPhone-only (`supportsTablet: false`).

@@ -9,6 +9,7 @@ Run `npm run check:release` any time: it lists every placeholder still to fill i
 - [x] Subscription screen: price and period, auto-renew wording, Restore Purchases, Terms and Privacy links (3.1.2)
 - [x] The app works without an account (local lists), so sign-in isn't forced for basic use (5.1.1)
 - [x] Support contact, Terms and Privacy reachable inside the app
+- [x] Store screenshots (iPhone 6.9", Play phone), feature graphic: `store/`
 - [x] Icon (opaque 1024), adaptive icon, splash, notification icon
 - [x] Encryption export answer preset (`ITSAppUsesNonExemptEncryption: false`), privacy manifest entries
 - [x] Review account sign-in (password option) for reviewers who can't receive email codes

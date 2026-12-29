@@ -49,9 +49,10 @@ export const signOut = async () => {
   return supabase!.auth.signOut();
 };
 export const deleteAccount = async () => {
-  const { error } = await supabase!.rpc('delete_account');
-  if (error) throw error;
-  await supabase!.auth.signOut();
+  // Server function: revokes the Sign in with Apple token (if any), then deletes the account and all its data.
+  const { error } = await supabase!.functions.invoke('delete-account');
+  if (error) throw new Error('We could not delete your account right now. Please try again, or contact support.');
+  await supabase!.auth.signOut({ scope: 'local' }).catch(() => {});   // the user no longer exists server-side
 };
 
 WebBrowser.maybeCompleteAuthSession();
@@ -71,6 +72,9 @@ export async function signInWithApple(): Promise<boolean> {
     setPendingName(appleFullName(cred.fullName));
     const { error } = await supabase!.auth.signInWithIdToken({ provider: 'apple', token: cred.identityToken, nonce: raw });
     if (error) throw error;
+    // Hand Apple's one-time code to the server so the account can be revoked with Apple if it is ever deleted.
+    // Best effort: signing in must never fail because of this.
+    if (cred.authorizationCode) supabase!.functions.invoke('apple-link', { body: { authorizationCode: cred.authorizationCode } }).catch(() => {});
     return true;
   } catch (e: any) {
     if (e?.code === 'ERR_REQUEST_CANCELED') return false;

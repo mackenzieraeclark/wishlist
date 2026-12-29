@@ -13,6 +13,7 @@ await db.exec(readFileSync(new URL('../migrations/0004_push.sql', import.meta.ur
 await db.exec(readFileSync(new URL('../migrations/0005_public_profiles.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0006_preview_quota.sql', import.meta.url), 'utf8'));
 await db.exec(readFileSync(new URL('../migrations/0007_moderation.sql', import.meta.url), 'utf8'));
+await db.exec(readFileSync(new URL('../migrations/0008_apple_tokens.sql', import.meta.url), 'utf8'));
 
 const U: Record<string, string> = {
   nicole: '11111111-1111-1111-1111-111111111111',
@@ -383,4 +384,19 @@ test('moderation: suspending hides the profile for everyone, closes open reports
   await as('dan', `update profiles set profile_public = true where id = auth.uid()`);
   assert.ok(await prof('anon', 'dan.d'));
   assert.deepEqual((await db.query<any>('select action from mod_actions order by id')).rows.map((r) => r.action).slice(-2), ['suspend', 'restore']);
+});
+
+test('apple tokens: invisible to every client, writable by the server, gone with the account', async () => {
+  const asRole = (role: string, sql: string, params: any[] = []) => db.transaction(async (tx) => { await tx.exec(`set local role ${role}`); return (await tx.query<any>(sql, params)).rows; });
+  const victim = '99999999-9999-9999-9999-999999999994';
+  await db.query('insert into auth.users(id) values ($1)', [victim]);
+  await asRole('service_role', `insert into apple_tokens(user_id, refresh_token) values ($1, 'r-secret')`, [victim]);
+  assert.equal((await asRole('service_role', 'select refresh_token from apple_tokens'))[0].refresh_token, 'r-secret');
+  for (const role of ['authenticated', 'anon']) {
+    await assert.rejects(asRole(role, 'select * from apple_tokens'), /permission denied/);
+    await assert.rejects(asRole(role, `insert into apple_tokens(user_id, refresh_token) values ($1, 'x')`, [victim]), /permission denied/);
+    await assert.rejects(asRole(role, 'delete from apple_tokens'), /permission denied/);
+  }
+  await db.query('delete from auth.users where id = $1', [victim]);
+  assert.equal((await db.query<any>('select count(*)::int n from apple_tokens')).rows[0].n, 0);
 });

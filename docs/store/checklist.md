@@ -26,6 +26,7 @@ Run `npm run check:release` any time: it lists every placeholder still to fill i
 - [ ] Supabase project: `supabase db push`; deploy functions (`link-preview`, `revenuecat-webhook`, `send-push`, `apple-link`, `delete-account`); turn on the Apple and Google auth providers; add the webhook secrets (see `docs/purchases.md`, `docs/push.md`, `docs/link-preview.md`)
 - [ ] RevenueCat: create the Plus product in App Store Connect and Play Console, then the entitlement and offering
 - [ ] Domain: host `web/`; then fill `web/config.js`, the two `.well-known` files, and set `EXPO_PUBLIC_WEB_URL`, `EXPO_PUBLIC_TERMS_URL`, `EXPO_PUBLIC_PRIVACY_URL`, `EXPO_PUBLIC_SUPPORT_EMAIL` in your EAS build environment
+- [ ] Decide on profile-photo safeguards before launch: automated image scanning (e.g. a moderation API) or no photos for under-18s, and an age prompt at sign-up (`docs/social.md`)
 - [ ] Make yourself a moderator (`docs/moderation.md`) and plan who checks the queue daily
 
 ## Build and submit

@@ -37,3 +37,4 @@ input[type=email]{width:100%;border:1px solid var(--line);border-radius:14px;pad
 .modcard input.note{text-transform:none}
 input[type=text][inputmode=numeric]{letter-spacing:4px}
 .legal main{max-width:680px;line-height:1.6}.legal h2{margin-top:32px}.legal ul{padding-left:20px}.legal p,.legal li{margin:10px 0}
+.avatar{width:72px;height:72px;border-radius:50%;object-fit:cover;background:var(--surface);display:block;margin-bottom:12px}

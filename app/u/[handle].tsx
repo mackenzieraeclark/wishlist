@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { Alert } from '../../src/lib/alert';
 import { Stack, router, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
-import { Chip, Empty, ItemRow, Label, Monogram, Screen, Small } from '../../src/components/ui';
+import { Avatar, Chip, Empty, ItemRow, Label, Screen, Small } from '../../src/components/ui';
 import { ListPicker } from '../../src/components/ListPicker';
 import { brandById } from '../../src/lib/catalog';
 import { blockUser, getPublicProfile, reportUser } from '../../src/api/people';
@@ -51,7 +51,7 @@ export default function Person() {
     <Screen>
       <Stack.Screen options={{ title: '', headerRight: () => (isMe ? null : <Pressable onPress={menu} hitSlop={10}><Text style={{ fontSize: 22, letterSpacing: 2 }}>···</Text></Pressable>) }} />
       <View style={{ alignItems: 'center', marginBottom: space.md }}>
-        <Monogram name={p.name || p.handle} size={72} />
+        <Avatar name={p.name || p.handle} uri={p.avatar} size={72} />
         <Text style={[type.title, { marginTop: 12, marginBottom: 2 }]}>{p.name || `@${p.handle}`}</Text>
         {p.name ? <Small>@{p.handle}</Small> : null}
         {isMe ? <Small style={{ marginTop: 6 }}>This is how others see your profile.</Small> : null}

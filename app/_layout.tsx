@@ -31,6 +31,10 @@ export default function RootLayout() {
         <Stack.Screen name="brand/[id]" options={{ title: '' }} />
         <Stack.Screen name="u/[handle]" options={{ title: '' }} />
         <Stack.Screen name="s" options={{ title: 'Shared list' }} />
+        <Stack.Screen name="people" options={{ title: 'Friends and family' }} />
+        <Stack.Screen name="group/new" options={{ title: 'New group', presentation: 'modal' }} />
+        <Stack.Screen name="group/[id]" options={{ title: '' }} />
+        <Stack.Screen name="g" options={{ title: 'Join group' }} />
         <Stack.Screen name="archive" options={{ title: 'Archive' }} />
         <Stack.Screen name="new-list" options={{ title: 'New list', presentation: 'modal' }} />
         <Stack.Screen name="add-item" options={{ title: 'Add item', presentation: 'modal' }} />

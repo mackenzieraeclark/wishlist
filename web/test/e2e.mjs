@@ -23,6 +23,7 @@ const modQueue = [
   { id: 'r2', createdAt: hrs(2), reason: 'spam', status: 'open', note: null, resolvedAt: null, reporter: null,
     target: { id: 't2', handle: 'spam.z', name: '', public: true, suspended: false, reportsOpen: 1, reportsTotal: 1, lists: [] } },
 ];
+let removedPhoto = null;
 const mock = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*'); res.setHeader('Access-Control-Allow-Headers', '*');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
@@ -35,15 +36,18 @@ const mock = http.createServer((req, res) => {
     if (fn === 'is_moderator') return send(req.headers.authorization === 'Bearer mod-jwt');
     if (fn && fn.startsWith('mod_') && req.headers.authorization !== 'Bearer mod-jwt') return send({ message: 'not a moderator' }, 403);
     if (fn === 'mod_list_reports') return send(modQueue.filter((r) => r.status === b.p_status));
+    if (fn === 'mod_avatar') return send('data:image/jpeg;base64,/9j/4AAQSkZJRg==');
+    if (fn === 'mod_remove_avatar') { removedPhoto = b.p_target; return send(null); }
     if (fn === 'mod_resolve_report') { const r = modQueue.find((x) => x.id === b.p_id); r.status = b.p_outcome; r.note = b.p_note; r.resolvedAt = new Date().toISOString(); return send(null, 200); }
     if (fn === 'mod_set_suspended') { modQueue.forEach((r) => { if (r.target.id === b.p_target) { r.target.suspended = b.p_suspended; if (b.p_suspended) { r.target.public = false; if (r.status === 'open') r.status = 'actioned'; } } }); return send(null, 200); }
+    if (fn === 'preview_group_invite') return send(b.p_token === 'tokenAAAAAAAAAAAAAAAA' ? { groupName: 'Flat <b>4</b>', kind: 'shared', ownerName: 'Ana', memberCount: 3, full: false } : null);
     if (fn === 'get_shared') {
       if (b.p_token === T) return send(view(T));
       if (b.p_token === PRIV) return send(!b.p_code ? { error: 'code_required' } : b.p_code.toUpperCase() === 'ABC234' ? view(PRIV) : { error: 'bad_code' });
       return send({ error: 'not_found' });
     }
     if (fn === 'get_public_profile') {
-      if (b.p_handle === 'nick.c') return send({ name: 'Nick <b>C</b>', handle: 'nick.c', brands: ['arcteryx', 'unknownbrand'],
+      if (b.p_handle === 'nick.c') return send({ name: 'Nick <b>C</b>', handle: 'nick.c', avatar: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', brands: ['arcteryx', 'unknownbrand'],
         lists: [{ id: 'l1', name: 'Christmas', kind: 'holiday', items: [
           { id: 'p1', title: 'Wool Sweater', brand: 'J.Crew', url: 'https://jcrew.com/x', imageUrl: null, price: 168, currency: 'USD', note: 'M, navy' },
           { id: 'p2', title: '<img src=x onerror="window.__xss=3">', brand: 'Evil', url: 'javascript:window.__xss=4', imageUrl: 'javascript:alert(1)', price: null, currency: 'USD', note: '' }] }, { id: 'l2', name: 'Empty one', kind: 'general', items: [] }] });
@@ -61,6 +65,7 @@ const site = http.createServer((req, res) => {
   let p = new URL(req.url, 'http://x').pathname;
   if (p.startsWith('/s/')) p = '/s.html';
   if (p.startsWith('/u/')) p = '/u.html';
+  if (p.startsWith('/g/')) p = '/g.html';
   if (p === '/mod') p = '/mod.html';
   if (p === '/config.js') { res.writeHead(200, { 'Content-Type': 'text/javascript' }); return res.end(`window.WISHLIST_CONFIG={supabaseUrl:'${mockOrigin}',supabaseAnonKey:'anon-key',appScheme:'wishlist'}`); }
   const f = join(WEB, p === '/' ? 'index.html' : p);
@@ -148,6 +153,7 @@ try {
     assert.equal(await pg.evaluate(() => window.__xss), undefined);
     assert.equal(await pg.locator('.row a').count(), 1);
     assert.match(await pg.locator('.banner a').getAttribute('href'), /^wishlist:\/\/u\/nick\.c$/);
+    assert.equal(await pg.locator('img.avatar').count(), 1);                  // the photo shows only because the server sent it
     assert.ok(!(await pg.content()).includes('Buy'));                         // profiles are browse-only, no purchasing
     if (process.env.SHOT2) await pg.screenshot({ path: process.env.SHOT2, fullPage: true });
     assert.equal(calls.at(-1).b.p_handle, 'nick.c');                          // lowercased before the request
@@ -163,6 +169,22 @@ try {
     await pg.goto(`${base}/u.html?h=%3Cscript%3E`);
     await pg.waitForSelector('text=isn’t valid');
     ok('profile: unknown/hidden, malformed handles never reach the server'); }
+
+  // group invite landing page: previews, never reveals members, hands off to the app
+  { const { pg, problems } = await page();
+    await pg.goto(`${base}/g/tokenAAAAAAAAAAAAAAAA`);
+    await pg.waitForSelector('h1');
+    assert.equal(await pg.locator('h1').innerText(), 'Flat <b>4</b>');
+    assert.equal(await pg.locator('h1 b').count(), 0);
+    assert.match(await pg.locator('.btn').getAttribute('href'), /^wishlist:\/\/g\?t=tokenAAAAAAAAAAAAAAAA$/);
+    await pg.goto(`${base}/g/nopenopenopenopenope`);
+    await pg.waitForSelector('text=isn’t valid any more');
+    const before = calls.length;
+    await pg.goto(`${base}/g/short`);
+    await pg.waitForSelector('text=isn’t valid');
+    assert.equal(calls.length, before);
+    assert.deepEqual(problems, []);
+    ok('group invite page: preview, invalid and malformed tokens'); }
 
   // 5. moderation
   { const { pg, problems } = await page();
@@ -190,6 +212,15 @@ try {
     await pg.locator('.modcard').nth(1).locator('button:text("Dismiss")').click();
     await pg.waitForFunction(() => document.querySelectorAll('.modcard').length === 1);
     assert.deepEqual(calls.filter((c) => c.fn === 'mod_resolve_report').at(-1).b, { p_id: 'r2', p_outcome: 'dismissed', p_note: 'just spam, no content' });
+    // photos are not fetched until asked; removing one needs a second tap
+    assert.equal(calls.filter((c) => c.fn === 'mod_avatar').length, 0);
+    await pg.locator('.modcard').first().locator('button:text("Show profile photo")').click();
+    await pg.waitForSelector('.modcard img.avatar');
+    await pg.locator('.modcard').first().locator('button:text("Remove photo")').click();
+    assert.equal(removedPhoto, null);
+    await pg.locator('.modcard').first().locator('button:text("Tap again to confirm")').click();
+    await pg.waitForFunction(() => document.querySelectorAll('.modcard').length >= 1);
+    assert.equal(removedPhoto, 't1');
     // suspending needs a second tap
     const sus = pg.locator('.modcard').first().locator('button:text("Suspend account")');
     await sus.click();

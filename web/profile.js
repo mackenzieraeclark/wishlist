@@ -34,6 +34,7 @@
     var chips = p.brands.map(function (b) { return el('span', { class: 'chip', text: brands[b] || b }); });
     root.replaceChildren(el('div', {}, [
       el('div', { class: 'banner' }, [el('span', { text: 'Have the WishList app?' }), el('a', { href: appLink, text: 'Open in app' })]),
+      safeUrl(p.avatar) || (p.avatar && /^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p.avatar)) ? el('img', { class: 'avatar', src: p.avatar, alt: '', width: '72', height: '72' }) : null,
       el('h1', { text: p.name || '@' + p.handle }),
       p.name ? el('div', { class: 'small', text: '@' + p.handle }) : null,
       el('h2', { text: 'Likes' }),

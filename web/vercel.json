@@ -1,6 +1,7 @@
 { "rewrites": [
     { "source": "/s/:token", "destination": "/s.html" },
     { "source": "/u/:handle", "destination": "/u.html" },
+    { "source": "/g/:token", "destination": "/g.html" },
     { "source": "/mod", "destination": "/mod.html" },
     { "source": "/privacy", "destination": "/privacy.html" },
     { "source": "/terms", "destination": "/terms.html" },

@@ -75,6 +75,7 @@ export interface SharedList {
 
 export interface PublicProfile {
   name: string;
+  avatar?: string | null;
   handle: string;
   brands: string[];
   lists: { id: string; name: string; kind: ListKind; items: Pick<Item, 'id' | 'title' | 'brand' | 'url' | 'imageUrl' | 'price' | 'currency' | 'note'>[] }[];

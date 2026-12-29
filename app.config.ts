@@ -15,7 +15,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       intentFilters: [{
         action: 'VIEW',
         autoVerify: true,
-        data: [{ scheme: 'https', host, pathPrefix: '/s/' }, { scheme: 'https', host, pathPrefix: '/u/' }],
+        data: [{ scheme: 'https', host, pathPrefix: '/s/' }, { scheme: 'https', host, pathPrefix: '/u/' }, { scheme: 'https', host, pathPrefix: '/g/' }],
         category: ['BROWSABLE', 'DEFAULT'],
       }],
     },

@@ -2,7 +2,9 @@ import React, { useEffect, useState } from 'react';
 import { Linking, Text, View, Pressable } from 'react-native';
 import { Alert } from '../../src/lib/alert';
 import { router } from 'expo-router';
-import { Button, Chip, Field, Label, Screen, Small, Title } from '../../src/components/ui';
+import { Avatar, Button, Chip, Field, Label, Screen, Small, Title } from '../../src/components/ui';
+import { pickAvatar } from '../../src/lib/avatar';
+import { clearAvatar, fetchMyProfile, forgetAvatar, getAvatars, setAvatar, setAvatarPublic } from '../../src/api/social';
 import { brandById } from '../../src/lib/catalog';
 import { useStore } from '../../src/store';
 import { cloudEnabled } from '../../src/api/supabase';
@@ -29,6 +31,16 @@ export default function Profile() {
     else if (r === 'unsupported') Alert.alert('Not available here', 'Push notifications need a physical phone and a full build of the app.');
     else Alert.alert('Could not turn on notifications', 'Please try again.');
   };
+  const [photo, setPhoto] = useState<string | null>(null);
+  const [photoPublic, setPhotoPublic] = useState(false);
+  const loadPhoto = async () => {
+    if (!session) return;
+    try { const me = await fetchMyProfile(); setPhotoPublic(!!me.avatar_public); forgetAvatar(session.user.id); setPhoto(me.has_avatar ? (await getAvatars([session.user.id]))[session.user.id] ?? null : null); } catch { /* offline */ }
+  };
+  useEffect(() => { loadPhoto(); }, [session?.user.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const choosePhoto = async () => {
+    try { const b64 = await pickAvatar(); if (b64) { await setAvatar(b64); await loadPhoto(); } } catch (e: any) { Alert.alert('Could not set photo', e.message); }
+  };
   const a = profile.address;
   const setA = (k: keyof typeof a) => (v: string) => updateProfile({ address: { ...a, [k]: v } });
   const publicLists = lists.filter((l) => !l.archived && l.visibility === 'public');
@@ -48,6 +60,21 @@ export default function Profile() {
           )}
         </View>
       )}
+      {session && (
+        <View style={{ alignItems: 'center', marginBottom: space.md }}>
+          <Avatar name={profile.name || profile.handle || '?'} uri={photo} size={88} />
+          <View style={{ flexDirection: 'row', gap: 16, marginTop: 8 }}>
+            <Pressable onPress={choosePhoto}><Text style={{ fontWeight: '600' }}>{photo ? 'Change photo' : 'Add a photo'}</Text></Pressable>
+            {photo ? <Pressable onPress={() => clearAvatar().then(() => { setPhoto(null); setPhotoPublic(false); }, (e) => Alert.alert('Could not remove', e.message))}><Text style={{ color: '#666' }}>Remove</Text></Pressable> : null}
+          </View>
+          {photo ? (
+            <>
+              <Small style={{ marginTop: 8, textAlign: 'center' }}>{photoPublic ? 'Anyone who opens your public profile can see this photo.' : 'Only people you are connected with, and people in your groups, can see this photo.'}</Small>
+              <Pressable onPress={() => setAvatarPublic(!photoPublic).then(() => setPhotoPublic(!photoPublic), (e) => Alert.alert('Could not change', e.message))} style={{ marginTop: 4 }}><Text style={{ fontWeight: '600' }}>{photoPublic ? 'Make photo private' : 'Show on my public profile'}</Text></Pressable>
+            </>
+          ) : null}
+        </View>
+      )}
       <Field label="Name" value={profile.name} onChangeText={(name) => updateProfile({ name })} />
       <Field label="Handle" value={profile.handle} onChangeText={(handle) => updateProfile({ handle: handle.replace(/[^a-z0-9_.]/gi, '').toLowerCase() })} autoCapitalize="none" />
       {session && <HandleHint handle={profile.handle} />}
@@ -60,6 +87,7 @@ export default function Profile() {
       <Label>Public lists</Label>
       {publicLists.length === 0 ? <Small>None yet.</Small> : publicLists.map((l) => <Pressable key={l.id} onPress={() => router.push(`/list/${l.id}`)}><Text style={[type.body, { paddingVertical: 6 }]}>{l.name}</Text></Pressable>)}
 
+      {session && <Button variant="outline" label="Friends and family" onPress={() => router.push('/people')} style={{ marginTop: space.md }} />}
       {session && <PeopleSection />}
 
       <Label>Shipping info</Label>

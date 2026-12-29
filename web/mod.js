@@ -75,6 +75,22 @@
       ? act('Restore account', false, function (n) { return rpc('mod_set_suspended', { p_target: t.id, p_suspended: false, p_note: n }); })
       : act('Suspend account', true, function (n) { return rpc('mod_set_suspended', { p_target: t.id, p_suspended: true, p_note: n }); }, 'Tap again to confirm'));
 
+    // Photos are only fetched when a moderator asks, so reviewing a queue never shows one by surprise.
+    var photoBox = el('div');
+    var show = el('button', { class: 'btn', text: 'Show profile photo' });
+    show.addEventListener('click', function () {
+      show.disabled = true;
+      rpc('mod_avatar', { p_target: t.id }).then(function (uri) {
+        show.remove();
+        if (!uri || !/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(uri)) { photoBox.replaceChildren(el('p', { class: 'small', text: 'No profile photo.' })); return; }
+        photoBox.replaceChildren(el('img', { class: 'avatar', src: uri, alt: '', width: '72', height: '72' }));
+        buttons.push(act('Remove photo', true, function (n) { return rpc('mod_remove_avatar', { p_target: t.id, p_note: n }); }, 'Tap again to confirm'));
+        btnBox.appendChild(buttons[buttons.length - 1]);
+      }, function (e) { show.disabled = false; msg.replaceChildren(fail(e)); });
+    });
+    photoBox.appendChild(show);
+    var btnBox = el('div', { class: 'btns' }, buttons);
+
     var lists = (t.lists || []).map(function (l) {
       return el('div', { class: 'small' }, [el('strong', { text: l.name + ': ' }), document.createTextNode((l.items || []).join(', ') || 'empty')]);
     });
@@ -90,7 +106,8 @@
       el('h2', { text: 'Reason' }), el('div', { class: 'reason', text: r.reason }),
       r.note ? el('p', { class: 'small', text: 'Note: ' + r.note }) : null,
       el('h2', { text: 'Public content' }), lists.length ? el('div', {}, lists) : el('p', { class: 'small', text: 'No public lists.' }),
-      note, msg, el('div', { class: 'gap' }), el('div', { class: 'btns' }, buttons),
+      el('h2', { text: 'Profile photo' }), photoBox,
+      note, msg, el('div', { class: 'gap' }), btnBox,
     ]);
   }
 

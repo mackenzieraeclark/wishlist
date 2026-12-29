@@ -91,6 +91,10 @@ export function Monogram({ name, size = 44 }: { name: string; size?: number }) {
   );
 }
 
+export function Avatar({ name, uri, size = 44 }: { name: string; uri?: string | null; size?: number }) {
+  return uri ? <Image source={{ uri }} style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: c.surface }} contentFit="cover" accessibilityLabel={`${name}'s photo`} /> : <Monogram name={name || '?'} size={size} />;
+}
+
 export function Thumb({ uri, size = 64 }: { uri: string | null; size?: number }) {
   return uri ? (
     <Image source={{ uri }} style={{ width: size, height: size, borderRadius: radius.sm, backgroundColor: c.surface }} contentFit="cover" />

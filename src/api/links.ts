@@ -12,3 +12,5 @@ export const isHttpUrl = (u: unknown): u is string => {
 
 export const cleanHandle = (s: string) => s.trim().replace(/^@+/, '').toLowerCase();
 export const validHandle = (s: string) => /^[a-z0-9_.]{3,30}$/.test(s);
+
+export const groupLink = (token: string) => (webBase() ? `${webBase()}/g/${token}` : `wishlist://g?t=${token}`);

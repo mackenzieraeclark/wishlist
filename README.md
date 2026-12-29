@@ -31,6 +31,7 @@ You still need: app icon + splash (`assets/`, referenced in `app.json`), Apple/G
 - Send a list: shipping info entered once; purchaser view shows ship-to, remove items, total, per-brand checkout, copy address.
 - Results: purchased shown above, "Not purchased" below with Relist / Archive.
 - Private lists with access code (Plus).
+- Friends and family (connect by exact handle), profile photos, and groups that share one list: roommates, registries, families, Secret Santa, white elephant. See `docs/social.md`.
 
 ## Backend
 Supabase schema, RLS and share/fulfil functions are in `supabase/` (setup: `supabase/README.md`, design: `docs/backend.md`). Set `.env` to turn on sign-in, backup and real sharing; without it the app is local-only.

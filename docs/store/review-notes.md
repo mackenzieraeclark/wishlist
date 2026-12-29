@@ -16,6 +16,8 @@ In the app: Profile tab > Sign in > **I have a password**. (Everyone else signs 
 >
 > **User-generated content and safety (Guideline 1.2):** People can publish a profile only by choosing a handle, and profiles are found only by exact handle or link (there is no search or public feed of users). Any profile can be reported or blocked from the ··· menu on its page (e.g. open `https://<your-domain>/u/<handle>` or the app's profile screen). Reports go to a moderation queue that staff review at least daily, and accounts that break the Terms are suspended. Contact: Profile > Help > Contact support.
 >
+> **Friends, photos and groups (1.2):** Users connect only by typing an exact handle (no search or browse). Profile photos are private by default (visible only to connected people and group members) and only public if the owner opts in. Groups are join-by-invite-link only, capped at 30 people, and have no chat or comments. Any user or profile can be reported or blocked from their profile; blocking removes the connection and hides both people from each other. Reports go to a moderation queue where staff can view and remove a photo, or suspend an account.
+>
 > **Account deletion (5.1.1(v)):** Profile > Account > Delete account. Deletes immediately.
 >
 > **Subscription:** Profile > Upgrade to Plus. Shows price, period, auto-renew terms, Restore Purchases, and links to Terms and Privacy.

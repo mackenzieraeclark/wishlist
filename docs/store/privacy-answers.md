@@ -11,6 +11,8 @@ These must match what the app really does (see `web/privacy.html`). If you add a
 | Contact info: Name | Yes (optional, from Apple/Google or typed) | App functionality |
 | Contact info: Physical address | Yes (optional) | App functionality (shown to people you send a list to) |
 | Contact info: Phone number | Yes (optional, part of the address) | App functionality |
+| User content: Photos or videos | Yes (optional profile photo) | App functionality. Not used for tracking. |
+| Contacts (in-app): friends and group members | Yes, only people you choose to connect with | App functionality. We never read your phone contacts. |
 | User content: Other user content | Yes (lists, items, notes) | App functionality |
 | Identifiers: User ID | Yes | App functionality |
 | Identifiers: Device ID | Yes (push token, only if notifications are on) | App functionality |
